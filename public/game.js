@@ -88,7 +88,7 @@ function how(){
   modal('help','FIELD GUIDE','How to play',
     '<div class="tip">'+icon('page')+'<div><strong>Grab 15 pages in 45 seconds.</strong> Move with your mouse, arrow keys or WASD. On a phone, drag anywhere on the board.</div></div>'+
     '<div class="tip">'+icon('heart')+'<div><strong>Dodge the pings.</strong> The AI learns your routes. Pink lines show its aim. Switch direction to fool it. Three hits end the run.</div></div>'+
-    '<div class="tip">'+icon('moon')+'<div><strong>Silence the swarm.</strong> Pages and close calls charge Do Not Disturb. Tap it or press Space when full for three quiet seconds.</div></div>'+
+    '<div class="tip">'+icon('moon')+'<div><strong>Silence the swarm.</strong> Pages and close calls charge Do Not Disturb while alerts are on. Tap it or press Space when full for three quiet seconds.</div></div>'+
     '<p>Chain pages within 2.4 seconds to earn up to 5× points.</p>', 'Start game',start)
 }
 function pause(){
@@ -133,15 +133,16 @@ function finish(){
     try{localStorage.setItem('panic.best',best)}catch{}
   }
   const stat=(label,value)=>'<div class="stat"><span>'+label+'</span><b>'+value+'</b></div>'
-  const tip=!g.clears?'Try switching on Do Not Disturb as soon as it fills.':won?
-    'You silenced '+g.silenced+' pings. Chain pages faster to beat your time.':
+  const tip=won&&!g.clears?'You beat the clock with notifications on. Use Do Not Disturb to earn points for clearing them.':!g.clears?'Try switching on Do Not Disturb as soon as it fills.':won?
+    'Keep your combo going and save all three hearts for a higher score.':
     'Change course when you see a pink line. The AI is betting you’ll repeat a route.'
   const learned=g.brain.predictions
   modal('result',record?'NEW HIGH SCORE':won?'BEAT THE CLOCK':'TRY AGAIN',
     won?'Assignment sent!':g.result==='hit'?'Lost focus!':'Missed midnight!',
     stat('Score',score(g.score))+stat('Pages',g.pages+' / '+Panic.goal)+
-    stat('Best combo','×'+g.bestChain)+stat('Close calls',g.grazes)+
-    (learned?stat('AI guesses within 90 px',g.brain.correct+' / '+learned):'')+
+    stat('Time played',g.time.toFixed(1)+'s')+stat('Best combo','×'+g.bestChain)+
+    stat('Pings silenced',g.silenced)+stat('Close calls',g.grazes)+
+    (learned?stat('AI guesses within 90 units',g.brain.correct+' / '+learned):'')+
     '<p>'+tip+'</p>', 'Play again',start)
   notes(won?[523,659,784,1047,1319]:[330,247,196,147])
 }

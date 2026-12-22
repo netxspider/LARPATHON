@@ -160,7 +160,9 @@ class Stage {
           c.fillRect(e.x+Math.cos(i*1.57+i*.5)*r,e.y+Math.sin(i*2.07)*r,5,5)
         }
       }
-      const x=Panic.limit(e.x,84,w-84), y=Math.max(25,e.y-25-35*a)
+      const x=Panic.limit(e.x,94,w-94)
+      const underCombo=g.chain>=2 && Math.abs(x-w/2)<135 && e.y<105
+      const y=underCombo?e.y+48+15*a:Math.max(25,e.y-25-35*a)
       this.text(e.text,x+1,y+2,19,ink)
       this.text(e.text,x,y,19,e.color)
     }

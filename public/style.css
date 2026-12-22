@@ -111,3 +111,21 @@ kbd{font:700 13px var(--mono);padding:4px;border:1px solid currentColor;border-r
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #hearts .lost{display:flex;font-size:inherit}
 #soundPause{margin-top:16px;min-height:36px;font-size:14px}
+@media(max-width:380px){
+  #menu .actions button{padding:0 9px;gap:5px}
+  dialog .actions button{padding:0 8px;font-size:14px}
+  .stat,.stat b{font-size:14px}
+}
+@media(max-height:720px){
+  .stat{padding:7px 0}
+  dialog{padding:22px}
+  h2{margin-bottom:12px}
+}
+@media(max-height:560px) and (orientation:landscape){
+  #game{width:min(95vw,175dvh)}
+  #menu{padding-top:60px}
+  #menu h1{width:min(49vh,220px)}
+  #bar,.hud{gap:4px}
+  #mute{min-width:0;padding:0 10px;font-size:13px}
+  kbd,.brain svg{display:none}
+}
