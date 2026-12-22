@@ -76,8 +76,8 @@ test('older saves carry over matching boards but never skip a new boss',()=>{
 })
 
 test('each world ends with one boss and each boss uses distinct powers',()=>{
-  assert.equal(C.levels.length,15)
-  assert.deepEqual(C.levels.filter(l=>l.boss).map(l=>l.index+1),[5,10,15])
+  assert.equal(C.levels.length,50)
+  assert.deepEqual(C.levels.filter(l=>l.boss).map(l=>l.index+1),[5,10,15,20,25,30,35,40,45,50])
   C.levels.forEach(l=>assert.equal(l.world,Math.floor(l.index/5)))
   const king=game(4),owl=game(9)
   king.pages=8
@@ -92,7 +92,7 @@ test('each world ends with one boss and each boss uses distinct powers',()=>{
   assert.ok(owl.blasts[0].at<owl.blasts[1].at)
 })
 
-test('the final boss uses saved moves at a different resolution, then adds walls, echoes and a spread',()=>{
+test('The Feed uses saved moves at a different resolution, then adds walls, echoes and a spread',()=>{
   const memory=Array(6).fill([.5,.5,0,0,0,0,.25,-.1])
   const g=C.create(600,900,14,memory,seeded(7))
   assert.equal(game(0,memory).imported,0)
@@ -183,20 +183,136 @@ test('crossfire shares an aim and side channels change orientation with a safe g
   assert.ok(g.pings.some(p=>p.vy&&!p.side))
 })
 
-test('all 15 boards can be cleared in order with real timers, saves and 45 stars',()=>{
+test('the full route climbs from bottom left, varies with the seed and restores intact',()=>{
+  const save=C.restore(null)
+  assert.deepEqual(C.path(save.seed),C.path(C.restore(JSON.stringify(save)).seed))
+  assert.notDeepEqual(C.path(12),C.path(13))
+  for(let seed=1;seed<=150;seed++){
+    const points=C.path(seed)
+    assert.equal(points.length,50)
+    assert.equal(points[0].x,100)
+    assert.ok(points[0].y>5790)
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i]
+      assert.ok(b.x>=100&&b.x<=890)
+      assert.ok(a.y-b.y>=68)
+      assert.ok(Math.abs(b.x-a.x)>=160)
+    }
+  }
+})
+
+test('the previous 15-level campaign opens at level 16 with its earned stars',()=>{
+  const old={rows:Array(15).fill({stars:5,score:600,time:6.2})}
+  const save=C.restore(JSON.stringify(old))
+  assert.equal(C.frontier(save),15)
+  assert.equal(save.rows[14].score,600)
+  assert.equal(save.rows[15].stars,0)
+})
+
+test('two timed copies fire distinct shots and disappear after four seconds',()=>{
+  const g=game(19)
+  advance(g,100)
+  assert.equal(g.copies.length,2)
+  assert.equal(g.pings.length,3)
+  assert.equal(new Set(g.pings.map(p=>p.x)).size,3)
+  assert.ok(g.copyUntil-g.time>3.9)
+  g.nextPing=Infinity
+  advance(g,465)
+  assert.equal(g.copies.length,2)
+  advance(g,13)
+  assert.equal(g.copies.length,0)
+  g.time=g.specialAt+.01
+  g.attack()
+  assert.equal(g.copies.length,2)
+})
+
+test('time lock freezes input, timer, attacks and pickups, then gives a safe exit',()=>{
+  const g=game(24)
+  g.pings.push({x:80,y:80,vx:50,vy:10,warn:0,closest:Infinity})
+  g.energy=100
+  advance(g,100)
+  const snapshot=()=>[g.time,g.remaining,g.pages,g.energy,g.score,g.player.x,g.player.y,g.pings[0].x,g.brain.samples.length]
+  const locked=snapshot()
+  assert.ok(g.frozen>1.9)
+  assert.equal(g.blasts.length,5)
+  assert.ok(g.blasts.some(b=>b.delay>0))
+  assert.ok(g.blasts.every(b=>Math.hypot(g.exit.x-b.x,g.exit.y-b.y)>b.r+30))
+  g.point(g.files[0].x,g.files[0].y)
+  assert.equal(g.mute(),false)
+  for(let i=0;i<230;i++)g.step(1/120,{x:1,y:1})
+  assert.deepEqual(snapshot(),locked)
+  assert.ok(g.blasts.every(b=>!b.delay))
+  while(g.frozen)g.step(1/120)
+  assert.deepEqual(snapshot(),locked)
+  assert.ok(g.safe>.8)
+  g.point(g.exit.x,g.exit.y)
+  advance(g,204)
+  assert.equal(g.lives,3)
+  assert.ok(g.time>locked[0])
+})
+
+test('time traps punish standing still only after the release and warning interval',()=>{
+  const g=game(24)
+  advance(g,100)
+  while(g.frozen)g.step(1/120)
+  advance(g,140)
+  assert.equal(g.lives,3)
+  advance(g,25)
+  assert.equal(g.lives,2)
+})
+
+test('the last boss combines split shots, a time lock and the final barrage',()=>{
+  const g=game(49)
+  g.time=1
+  g.attack()
+  assert.equal(g.copies.length,2)
+  g.pages=6
+  g.attack()
+  assert.equal(g.frozen,2)
+  assert.ok(g.blasts.length>=5)
+  while(g.frozen)g.step(1/120)
+  g.pages=12
+  g.pattern=3
+  const n=g.pings.length
+  g.attack()
+  assert.equal(g.pings.length,n+3)
+})
+
+test('retry help increases recovery time without changing objectives or stars',()=>{
+  const a=game(39),b=C.create(960,545,39,[],seeded(173),2)
+  assert.equal(b.energy,100)
+  assert.equal(b.level.goal,a.level.goal)
+  a.attack()
+  b.attack()
+  assert.ok(b.nextPing>a.nextPing)
+  assert.equal(b.mute(),true)
+  const g=game(29)
+  g.pages=9
+  g.attack()
+  assert.equal(g.stripes.length,2)
+  g.energy=100
+  g.mute()
+  assert.equal(g.stripes.length,0)
+})
+
+test('all 50 boards can earn 150 stars with real hazards, timing, replays and saved progress',()=>{
   let save=C.restore(null)
   for(const l of C.levels){
-    const g=game(l.index,save.memory)
-    if(g.boss)assert.ok(g.imported>=5)
-    for(let i=0;i<6000&&!g.result;i++){
-      const f=g.files[g.linkUntil?1:0]
-      g.point(f.x,f.y)
-      if(g.pings.length||g.blasts.length)g.mute()
-      g.step(1/120)
+    // A fast pointer follows each target. Some routes require a replay for
+    // the no-hit star. All attempts here run at the standard difficulty.
+    for(let attempt=0;attempt<20&&save.rows[l.index].stars!==7;attempt++){
+      const g=C.create(960,545,l.index,save.memory,seeded(173+attempt))
+      if(g.boss)assert.ok(g.imported>=5)
+      for(let i=0;i<8000&&!g.result;i++){
+        const f=g.files[g.linkUntil?1:0]
+        g.point(f.x,f.y)
+        if(g.pings.length||g.blasts.length||g.stripes.length)g.mute()
+        g.step(1/120)
+      }
+      if(g.result==='sent')assert.equal(g.pages,l.goal)
+      C.record(save,g)
     }
-    assert.equal(g.result,'sent',l.name)
-    assert.equal(g.pages,l.goal)
-    assert.equal(C.record(save,g),7,l.name)
+    assert.equal(save.rows[l.index].stars,7,l.name)
     save=C.restore(JSON.stringify(save))
     assert.equal(C.frontier(save),l.index+1)
     assert.ok(save.memory.length<=100)

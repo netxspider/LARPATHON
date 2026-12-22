@@ -337,6 +337,7 @@ const Panic = (() => {
       if (this.result) return
       if (this.shield<=0 && this.time>=this.nextPing) {
         this.attack()
+        if(this.frozen)return
       }
       for (let i=this.pings.length-1;i>=0;i--) {
         const ping=this.pings[i]
