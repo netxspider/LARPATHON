@@ -1,5 +1,5 @@
 const $=selector=>document.querySelector(selector)
-const panel=$('#panel'), canvas=$('canvas'), stage=new Stage(canvas)
+const panel=$('#panel'), canvas=$('#arena canvas'), stage=new Stage(canvas)
 const keys=new Set()
 let game, sound, audio, mode='menu', frame, last, clock=0, best
 const coarse=matchMedia('(pointer:coarse)').matches
@@ -30,38 +30,109 @@ function showRecord(){
 const campaign=Campaign.restore(get('panic.campaign'))
 const levels=Campaign.levels
 const starCount=()=>campaign.rows.reduce((sum,r)=>sum+[1,2,4].filter(n=>n&r.stars).length,0)
-let levelIndex=Math.min(Campaign.cleared(campaign),levels.length-1)
-function selectLevel(index){
-  const cleared=Campaign.cleared(campaign)
-  if(index>cleared)return
-  levelIndex=index
-  const level=levels[index],row=campaign.rows[index]
-  goals.classic=['Clear level','Finish in '+level.par+'s','Keep 3 hearts']
-  $('#when').textContent=level.clock+' PM'
-  $('#progress').textContent=cleared+' / '+levels.length+' cleared'
-  $('#total').textContent='★ '+starCount()+'/'+(levels.length*3)
-  $('#levelName').textContent=(index+1)+'. '+level.name
-  $('#levelBest').textContent=row.time?'Best '+row.time.toFixed(1)+'s · '+score(row.score)+' pts':level.goal+' pages · '+level.seconds+'s'
-  $('#task').textContent=level.task
-  $('#startLabel').textContent=(row.stars?'Replay ':'Play ')+'level '+(index+1)
-  levels.forEach((l,i)=>{
-    const node=$('#level'+i),mask=campaign.rows[i].stars
-    const stars=[1,2,4].map(n=>mask&n?'★':'☆').join('')
-    node.disabled=i>cleared
-    node.setAttribute('aria-pressed',String(i===index))
-    node.classList.toggle('won',!!mask)
-    node.title='Level '+(i+1)+' · '+l.name+' · '+(node.disabled?'Locked':mask?stars:'Ready')+' — '+l.task
-    node.setAttribute('aria-label',node.title)
-    node.innerHTML='<span>'+(l.fly?icon('plane'):l.kind==='boss'?icon('bot'):String(i+1))+'</span>'+
-      '<small>'+(mask?stars:node.disabled?icon('lock'):'◆')+'</small>'
+const currentLevel=()=>Math.min(Campaign.frontier(campaign),levels.length-1)
+let levelIndex=currentLevel()
+const route=$('#route')
+const markers=[]
+function buildMap(){
+  const points=[]
+  const lines=[]
+  for(const [id,world] of Campaign.worlds.entries()){
+    const band=document.createElement('div')
+    band.className='district'
+    const scene=document.createElement('canvas')
+    scene.setAttribute('aria-hidden','true')
+    const name=document.createElement('div')
+    name.className='worldName'
+    name.innerHTML='<b>0'+(id+1)+'</b>'+world
+    band.append(scene,name)
+    route.append(band)
+  }
+  for(const l of levels){
+    const i=l.index,j=i%5
+    const x=112+(l.world%2?4-j:j)*194,y=l.world*200+[121,88,129,85,116][j]
+    if(i){
+      const [a,b]=points[i-1]
+      const bend=x===a?(x>500?110:-110):(x-a)*.46
+      const d='M'+a+' '+b+' C'+(a+bend)+' '+b+' '+(x===a?x+bend:x-bend)+' '+y+' '+x+' '+y
+      lines.push('<path d="'+d+'"/>')
+    }
+    points.push([x,y])
+  }
+  route.insertAdjacentHTML('beforeend','<svg class="paths" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">'+
+    ['outline','road','dashes'].map(cls=>'<g class="'+cls+'">'+lines.join('')+'</g>').join('')+'</svg>')
+  for(const l of levels){
+    const i=l.index,[x,y]=points[i]
+    const node=document.createElement('button')
+    node.id='level'+i
+    node.className='stop'+(l.boss?' boss':'')
+    node.style.left=x/10+'%'
+    node.style.top=y/6+'%'
+    node.innerHTML='<span class="token">'+(l.boss?Scenery.badge(l.world):String(i+1))+'</span>'+
+      (l.boss?'<span class="bossTag">BOSS '+(i+1)+'</span>':'')+'<small></small>'
+    node.onclick=()=>{selectLevel(i);enableAudio();tone(392+i*31)}
+    route.append(node)
+    markers.push(node)
+  }
+}
+function paintMap(){
+  if(mode!=='map')return
+  const width=route.clientWidth||960,height=route.clientHeight/3||170
+  const scale=Math.max(1.45,Math.min(2.8,height/85))
+  route.querySelectorAll('canvas').forEach((scene,id)=>{
+    Scenery.panorama(scene,width/scale,height/scale,id)
   })
 }
-levels.forEach((_,i)=>{
-  const node=document.createElement('button')
-  node.id='level'+i
-  node.onclick=()=>{selectLevel(i);tone(392+i*55)}
-  $('#route').append(node)
-})
+window.addEventListener('resize',paintMap)
+function selectLevel(index){
+  levelIndex=index
+  const frontier=Campaign.frontier(campaign)
+  const l=levels[index],row=campaign.rows[index],locked=index>frontier
+  $('#progress').textContent=campaign.rows.filter(r=>r.stars).length+' / '+levels.length
+  $('#total').textContent='★ '+starCount()+'/'+(levels.length*3)
+  $('#levelName').textContent=(l.boss?'Boss ':'Level ')+(index+1)+' · '+l.name
+  $('#levelBest').textContent=l.goal+' pages · '+l.seconds+'s · ★ '+l.par+'s'+(row.time?' · Best '+row.time.toFixed(1)+'s / '+score(row.score)+' pts':'')
+  $('#task').textContent=l.tip
+  const launch=$('#launch')
+  launch.disabled=locked
+  launch.textContent=locked?'Clear level '+index+' first':(row.stars?'Replay ':l.boss?'Face boss ':'Play level ')+(index+1)
+  levels.forEach((level,i)=>{
+    const node=markers[i],mask=campaign.rows[i].stars
+    const stars=[1,2,4].map(n=>mask&n?'★':'☆').join('')
+    node.setAttribute('aria-pressed',String(i===index))
+    node.classList.toggle('won',!!mask)
+    node.classList.toggle('locked',i>frontier)
+    node.classList.toggle('current',i===frontier)
+    node.title='Level '+(i+1)+' · '+level.name+' · '+(i>frontier?'Locked':mask?stars:'Ready')
+    node.setAttribute('aria-label',node.title)
+    node.querySelector('small').innerHTML=mask?stars:i>frontier?icon('lock'):''
+  })
+  route.querySelectorAll('.dashes path').forEach((p,i)=>p.classList.toggle('reached',i<frontier))
+}
+function showMap(){
+  mode='map'
+  panel.close()
+  cancelAnimationFrame(frame)
+  resetInput()
+  $('#menu').hidden=$('#game').hidden=true
+  $('#campaign').hidden=false
+  document.body.classList.remove('playing')
+  document.body.classList.add('mapping')
+  if(!markers.length)buildMap()
+  if(levelIndex>Campaign.frontier(campaign))levelIndex=currentLevel()
+  selectLevel(levelIndex)
+  paintMap()
+  $('#launch').focus({preventScroll:true})
+  if(window.location.hash!=='#map')window.history?.pushState(null,'','#map')
+}
+function playMode(){
+  if(choice==='classic'){
+    levelIndex=currentLevel()
+    showMap()
+  }else start()
+}
+$('#launch').onclick=()=>{if(levelIndex<=Campaign.frontier(campaign))start()}
+$('#back').onclick=()=>home()
 let ghost=null
 function localGhost(day){
   try{
@@ -78,11 +149,14 @@ function friendTimes(){
 function selectMode(name){
   const classic=name==='classic'
   $('#menu').classList.toggle('classic',classic)
-  $('#campaign').hidden=!classic
-  $('#mission').hidden=$('.record').hidden=classic
+  $('.record').hidden=classic
   choice=name
   for(const btn of modes)btn.setAttribute('aria-pressed',String(btn.dataset.mode===choice))
-  if(classic)return selectLevel(levelIndex)
+  if(classic){
+    $('#startLabel').textContent='Play'
+    $('#mission').innerHTML='Finish your assignment before midnight.<br>Your moves train the final boss.'
+    return
+  }
   $('#startLabel').textContent='Start game'
   const key='panic.'+name+(name==='daily'?'.'+Panic.dayKey():'')
   if(recordKey!==key){
@@ -99,10 +173,14 @@ function selectMode(name){
 for(const btn of modes)btn.onclick=()=>selectMode(btn.dataset.mode)
 function readMode(){
   const hash=window.location?.hash?.slice(1).split('/')[0]
+  if(hash==='map'){selectMode('classic');showMap();return}
   selectMode(modes.some(btn=>btn.dataset.mode===hash)?hash:'classic')
 }
 readMode()
-window.addEventListener('hashchange',()=>{if(mode==='menu')readMode()})
+window.addEventListener('hashchange',()=>{
+  if(mode!=='menu')home(false)
+  readMode()
+})
 function enableAudio(){
   if(!sound || !window.AudioContext) return
   try{
@@ -167,11 +245,16 @@ function modal(kind,label,title,html,cta,action){
   $('#detail').innerHTML=html
   $('#continue').textContent=cta
   $('#continue').onclick=action
+  $('#home').onclick=leave
   $('#home').hidden=kind==='help'
+  $('#home').textContent=choice==='classic'?'Level map':'Main menu'
   if(!panel.open) panel.showModal()
   $('#continue').focus()
 }
-function home(){
+function home(changeHash=true){
+  if(changeHash&&window.location.hash==='#map')window.history?.replaceState(null,'','#classic')
+  $('#campaign').hidden=true
+  document.body.classList.remove('mapping')
   mode='menu'
   cancelAnimationFrame(frame)
   panel.close()
@@ -185,13 +268,12 @@ function how(){
   enableAudio()
   tone(550)
   if(choice==='classic'){
-    const l=levels[levelIndex]
-    return modal('help','LEVEL '+(levelIndex+1)+' / '+levels.length+' · '+l.name,'How to play',
-      '<div class="tip">'+icon(l.fly?'plane':'page')+'<div><strong>'+l.task+'</strong> '+l.tip+'</div></div>'+
-      '<div class="tip">'+icon('heart')+'<div>'+(l.fly?'Red gates cost a heart.':'Move with the mouse, arrows, WASD or drag. Dodge the pings.')+' Finish with at least one heart.</div></div>'+
-      '<div class="tip">'+icon('moon')+'<div>Pages charge Do Not Disturb. Tap it or press Space when full for three quiet seconds.</div></div>'+
-      '<p>Clear six levels to submit before midnight. Progress saves in this browser.</p>'+medals(campaign.rows[levelIndex].stars),
-      $('#startLabel').textContent,start)
+    return modal('help','CLASSIC · MIDNIGHT RUN','How to play',
+      '<div class="tip">'+icon('page')+'<div><strong>Collect gold pages.</strong> Move with the mouse, arrows or WASD. On a touchscreen, drag.</div></div>'+
+      '<div class="tip">'+icon('heart')+'<div><strong>Watch the warning lines.</strong> Dodge notifications. Your earlier moves teach each boss where to aim.</div></div>'+
+      '<div class="tip">'+icon('moon')+'<div><strong>Do Not Disturb.</strong> Pages and near misses charge it. Tap it or press Space for three quiet seconds.</div></div>'+
+      '<p>Earn stars for finishing, beating the target time and keeping three hearts. Progress saves in this browser.</p>',
+      'View level map',playMode)
   }
   const extra=choice==='overtime'?'Quiet lasts 1.6 seconds. The timer caps at 18.':'Quiet lasts three seconds.'
   modal('help',Panic.modes[choice].name.toUpperCase(),'How to play',
@@ -221,6 +303,8 @@ function resume(){
 function start(){
   panel.close()
   resetInput()
+  $('#campaign').hidden=true
+  document.body.classList.remove('mapping')
   document.body.classList.add('playing')
   $('#game').hidden=false
   $('#menu').hidden=true
@@ -230,17 +314,14 @@ function start(){
   const w=base*Math.max(1,aspect),h=base*Math.max(1,1/aspect)
   game=choice==='classic'?Campaign.create(w,h,levelIndex,campaign.memory):new Panic.Game(w,h,Math.random,choice)
   $('#meter').hidden=!game.level
-  $('#arena').classList.toggle('flight',!!game.fly)
+  if(game.level)goals.classic=['Clear level','Finish in '+game.level.par+'s','Keep 3 hearts']
   const friend=choice==='daily'&&friendTimes()
   stage.ghost=choice==='daily'&&!friend&&ghost?ghost.track:null
   game.rival=choice==='daily'?(friend||ghost?.times):null
   game.rivalName=friend?'Friend':'Ghost'
   stage.reset()
   clock=0
-  $('#hint').textContent=game.fly?(coarse?'Tap a lane to fly through gold':'Mouse or ← → • Fly through gold'):
-    game.focus?'Stay on each page for half a second':
-    game.boss?'Break the shields • Dodge the red sights':
-    game.level?.kind==='chat'?'Slip through the mint gap':
+  $('#hint').textContent=game.level&&levelIndex!==0?game.level.tip:
     coarse?'Drag to collect the gold pages':'Mouse or arrows • Collect gold pages'
   update()
   stage.draw(game)
@@ -289,29 +370,35 @@ function finishLevel(g){
   const l=g.level,won=g.result==='sent',next=levels[l.index+1]
   const stars=Campaign.record(campaign,g)
   if(won)save('panic.campaign',JSON.stringify(campaign))
-  const complete=won&&!next
-  let preview=''
+  const complete=won&&!next,transition=won&&l.boss
+  let preview
   if(complete){
-    preview='<div class="next"><b>Midnight · '+starCount()+'/18 stars</b>'+l.done+' Replay any level for missing stars or race your ghost in Daily.</div>'
+    preview='<div class="next"><b>Sent at 11:59 PM · '+starCount()+'/'+(levels.length*3)+' stars</b>All three bosses defeated. Revisit the map to earn missing stars or race your ghost in Daily.</div>'
   }else if(won){
-    const warning=next.kind==='boss'&&campaign.memory.length?
-      'The Feed saved '+campaign.memory.length+' moves. Break its shields with gold pages. Turn away when it locks on.':next.tip
-    preview='<div class="next"><b>'+next.clock+' PM · '+next.name+'</b>'+warning+'</div>'
+    const warning=next.boss&&campaign.memory.length?
+      next.name+' has studied '+campaign.memory.length+' of your moves. '+next.tip:next.tip
+    const tag=transition?'New world · '+Campaign.worlds[next.world]:next.clock+' PM · '+next.name
+    preview='<div class="next"><b>'+tag+'</b>'+warning+'</div>'
   }else preview='<p class="coach">'+l.tip+'</p>'
-  const ai=g.fly?(g.brain.predictions?'<p class="coach">Fooled the lane predictor '+(g.brain.predictions-g.brain.correct)+'/'+g.brain.predictions+' times</p>':''):
-    g.brain.lastForecast?replay(g):''
-  const title=complete?'Assignment sent!':won?'Level cleared!':g.result==='hit'?'Lost focus!':'Out of time!'
+  const title=complete?'Assignment sent!':transition?'Boss defeated!':won?'Level cleared!':g.result==='hit'?'Lost focus!':'Out of time!'
   const label='LEVEL '+(l.index+1)+' / '+levels.length+' · '+l.name
   $('#share').textContent='Copy challenge'
   modal('result',label,title,
-    (won&&!complete?'<p class="coach">'+l.done+'</p>':'')+
     '<div class="totals">'+score(g.score)+' pts · '+g.pages+'/'+l.goal+' pages · '+g.time.toFixed(1)+'s</div>'+
-    medals(stars)+ai+preview,complete?'Play Daily':won?'Next level →':'Retry level',()=>{
-      if(complete)selectMode('daily')
+    medals(stars)+(g.brain.lastForecast?replay(g):'')+preview,
+    complete?'Play Daily':transition?'Explore map':won?'Next level →':'Retry level',()=>{
+      if(complete){
+        window.history?.replaceState(null,'','#daily')
+        selectMode('daily')
+      }else if(transition)return showMap()
       start()
     })
+  if(transition&&!complete){
+    $('#home').textContent='Next level →'
+    $('#home').onclick=start
+  }
   if(won&&next)levelIndex=next.index
-  notes(complete?[392,523,659,784,1047,1319,1568]:won?[523,659,784,1047]:[330,247,196,147])
+  notes(transition?[392,523,659,784,1047,1319,1568]:won?[523,659,784,1047]:[330,247,196,147])
 }
 function finish(){
   if(game.level)return finishLevel(game)
@@ -378,7 +465,7 @@ function update(){
     const delta=g.pages-pace
     text('#round',g.rivalName+' '+pace+' · '+(delta>0?'+'+delta:delta===0?'TIE':delta))
   }else text('#round',g.level?'Level '+(g.level.index+1)+' / '+levels.length:g.rules.name+' / '+g.wave)
-  text('#pattern',g.level?.name||g.waveName)
+  text('#pattern',g.boss?g.ability:g.level?.name||g.waveName)
   $('#timer').classList.toggle('urgent',g.remaining<=5)
   const hearts=$('#hearts')
   const lifeKey=g.lives+'/'+g.rules.lives
@@ -388,8 +475,8 @@ function update(){
     hearts.innerHTML=icon('heart').repeat(g.lives)+'<span class="lost">'+icon('heart').repeat(g.rules.lives-g.lives)+'</span>'
   }
   const n=g.brain.samples.length
-  text('#ai',g.fly?(g.fast?'AI reads lanes':'Steer L / R'):g.boss&&g.imported?'AI remembers':n<5?'AI learning…':'AI predicting')
-  text('#samples',g.boss&&g.savedMatches!=null?g.savedMatches+'/5 past moves':g.fly&&!g.brain.predictions?(g.fast?'Learning…':'Follow gold'):g.brain.predictions?'Fooled '+(g.brain.predictions-g.brain.correct)+'/'+g.brain.predictions:n+' move samples')
+  text('#ai',g.boss&&g.imported?'AI remembers':n<5?'AI learning…':'AI predicting')
+  text('#samples',g.boss&&g.savedMatches!=null?g.savedMatches+'/5 past moves':g.brain.predictions?'Fooled '+(g.brain.predictions-g.brain.correct)+'/'+g.brain.predictions:n+' move samples')
   const active=g.shield>0
   const button=$('#mute')
   const disabled=active||g.energy<100
@@ -399,7 +486,7 @@ function update(){
     button.style.setProperty('--charge',g.energy+'%')
   }
   text('#charge',active?'Quiet • '+g.shield.toFixed(1)+'s':g.energy<100?'DND • '+g.energy+'%':'Do Not Disturb')
-  $('#hint').hidden=g.time>(g.fly?2:3) || g.pages>0
+  $('#hint').hidden=g.time>3 || g.pages>0
   for(const e of g.events){
     stage.effect(e,g.time)
     if(e.type==='page'){
@@ -444,7 +531,7 @@ function move(e){
   if(mode!=='play'||e.isPrimary===false)return
   const rect=canvas.getBoundingClientRect()
   if(!rect.width||!rect.height)return
-  useMouse(!game.fly&&e.pointerType==='mouse')
+  useMouse(e.pointerType==='mouse')
   const samples=e.getCoalescedEvents?.()
   for(const sample of samples?.length?samples:[e]){
     game.point((sample.clientX-rect.left)*game.w/rect.width,
@@ -457,17 +544,21 @@ canvas.onpointerdown=e=>{
 }
 canvas.onpointermove=move
 canvas.onpointerleave=canvas.onpointercancel=()=>useMouse(false)
-$('#home').onclick=home
-$('#close').onclick=()=>mode==='pause'?resume():home()
+function leave(){
+  if(choice==='classic'&&mode!=='help')showMap()
+  else home()
+}
+$('#close').onclick=()=>mode==='pause'?resume():leave()
 panel.oncancel=e=>{e.preventDefault();$('#close').click()}
 $('#how').onclick=how
-$('#start').onclick=start
+$('#start').onclick=playMode
 $('#pause').onclick=pause
 $('#mute').onclick=mute
 window.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return
   if(mode!=='play'){
-    if(mode==='menu' && e.code==='Enter' && document.activeElement===document.body)start()
+    if(mode==='map'&&e.code==='Escape'){home();return}
+    if(mode==='menu'&&e.code==='Enter'&&document.activeElement===document.body)playMode()
     return
   }
   if(['Space','Escape','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
@@ -475,11 +566,6 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='KeyP'){pause();return}
   if(e.code==='KeyM')toggleSound()
   if(e.code==='Space')mute()
-  if(game.fly){
-    if(e.code==='ArrowLeft'||e.code==='KeyA')game.steer(game.lane-1)
-    if(e.code==='ArrowRight'||e.code==='KeyD')game.steer(game.lane+1)
-    return
-  }
   keys.add(e.code)
   if(e.code.startsWith('Arrow')||/^Key[WASD]$/.test(e.code))useMouse(false)
 })

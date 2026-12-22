@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#150f2b">
-  <meta name="description" content="One hour to midnight. Fly through a neon city, dodge an AI that learns your moves, and submit your assignment across six levels.">
+  <meta name="description" content="One hour to midnight. Dodge notifications across three worlds and defeat the bosses that learn your moves.">
   <title>Ping Panic! • Midnight Arcade</title>
   <link rel="icon" href="bell.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="art.js"></script>
   <script defer src="engine.js"></script>
   <script defer src="campaign.js"></script>
-  <script defer src="skyway.js"></script>
+  <script defer src="scenery.js"></script>
   <script defer src="render.js"></script>
   <script defer src="game.js"></script>
 </head>
@@ -32,20 +32,27 @@
       <button data-mode="daily" aria-pressed="false">Daily</button>
       <button data-mode="overtime" aria-pressed="false">Overtime</button>
     </div>
-    <div id="campaign" hidden>
-      <div class="chapter"><span id="when"></span><span id="progress"></span><span id="total"></span></div>
-      <div id="route" role="group" aria-label="Classic levels"></div>
-      <div aria-live="polite">
-        <div class="levelTitle"><strong id="levelName"></strong><small id="levelBest"></small></div>
-        <p id="task"></p>
-      </div>
-    </div>
     <p id="mission" aria-live="polite"></p>
     <div class="actions">
       <button class="primary" id="start"><span data-icon="play"></span><span id="startLabel">Start game</span></button>
       <button id="how"><span data-icon="question"></span>How to play</button>
     </div>
     <div class="record"><span data-icon="cup"></span> Best score <b id="record">0</b><span id="stars" aria-label="Medals"></span></div>
+  </section>
+  <section id="campaign" hidden aria-label="Classic level map">
+    <div class="mapHeader">
+      <button id="back" aria-label="Back to main menu">← <span>Menu</span></button>
+      <h2>Midnight Run</h2>
+      <div class="mapStats"><span id="progress"></span><span id="total"></span></div>
+    </div>
+    <div id="route" role="group" aria-label="Classic levels"></div>
+    <div id="brief">
+      <div aria-live="polite">
+        <div class="levelTitle"><strong id="levelName"></strong><small id="levelBest"></small></div>
+        <p id="task"></p>
+      </div>
+      <button class="primary" id="launch"></button>
+    </div>
   </section>
   <section id="game" hidden aria-label="Assignment challenge">
     <div class="hud">

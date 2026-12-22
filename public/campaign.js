@@ -1,59 +1,55 @@
-// Six checkpoints in the last hour of an assignment. Board levels share the
-// original simulation. Flight uses the same clock, score, hearts and DND.
-const Campaign = ((P)=>{
+// Each district ends with a boss. The map and simulation use the same rules.
+const Campaign=((P)=>{
+  const worlds=['Sunset District','Moonlit Pines','Starfall Summit']
   const levels=[
-    {name:'First draft',clock:'11:00',kind:'draft',goal:5,seconds:35,par:12,
-      task:'Beat midnight. Your moves train the final boss.',
-      tip:'Move onto five gold pages to start your assignment. Pink dotted lines warn you where notifications will go.',
-      done:'Draft saved. Your notes are on the other side of town.'},
-    {name:'Paper flight',clock:'11:12',kind:'flight',goal:6,seconds:32,par:15,
-      task:'Fly through gold pages. Steer clear of red alerts.',
-      tip:'Steer left or right with the mouse, A/D or arrows. On mobile, tap a lane. The plane flies forward automatically.',
-      done:'Notes delivered. Now everyone wants to talk.'},
-    {name:'Group project',clock:'11:24',kind:'chat',goal:9,seconds:31,par:14,
-      task:'Find the gap in the group chat. Save nine pages.',
-      tip:'A wall of messages is coming. Look for the mint gap or spend a full charge to clear it.',
-      done:'Chat silenced. Time to actually write.'},
-    {name:'Deep work',clock:'11:36',kind:'focus',goal:7,seconds:30,par:16,
-      task:'Stay on each page until its focus ring fills.',
-      tip:'Keep the cursor on a page for half a second. Leaving resets that ring. Use quiet time to finish a risky page.',
-      done:'Final copy saved. The upload queue is jammed.'},
-    {name:'Rush hour',clock:'11:48',kind:'rush',goal:10,seconds:28,par:16,
-      task:'Fly faster. The feed predicts your next lane.',
-      tip:'The feed learns your lane changes. Watch for paired red walls. Stay in the gold lane or use Do Not Disturb.',
-      done:'Upload ready. One thing is still watching.'},
-    {name:'The Feed',clock:'11:59',kind:'boss',goal:15,seconds:45,par:24,
-      task:'Break all 15 shields and send your assignment.',
-      tip:'The Feed remembers earlier moves. Collect pages to break its shields. When its red sights lock, change course.',
-      done:'Sent before midnight. The group chat can wait.'}
-  ].map((l,i)=>({...l,index:i,lives:3,fly:['flight','rush'].includes(l.kind)}))
-  const count=levels.length
+    ['First draft','draft',5,35,12,'Move onto the gold pages. Dodge the pink alerts.'],
+    ['Loose sheets','drift',6,34,13,'Catch wandering pages as they bounce off the edges.'],
+    ['Group project','chat',8,34,14,'Slip through the mint gap in each wall of messages.'],
+    ['Deep work','focus',7,31,16,'Stay on each page for half a second to fill its ring.'],
+    ['King Spam','king',10,36,18,'Break the crown with gold pages. Dodge its volleys and chat walls.'],
+    ['Paper trail','order',9,34,17,'Collect pages in number order. The next one glows gold.'],
+    ['Pop quiz','burst',9,31,15,'Move out of the red circles before they burst.'],
+    ['Borrowed time','time',10,12,16,'Beat the short clock. Each blue page adds four seconds.'],
+    ['Crossfire','cross',10,35,17,'Catch drifting pages while paired alerts close in from both sides.'],
+    ['Night Owl','owl',12,40,21,'The owl marks your trail for blasts. Avoid backtracking when its eyes flash.'],
+    ['Signal relay','relay',6,42,21,'Touch gold, then mint within three seconds. Each linked pair scores one page.'],
+    ['Side channels','side',11,37,19,'Chat walls now sweep from all four sides. Look for the mint gaps.'],
+    ['Still point','still',8,36,19,'Fill each focus ring between blasts. Use Do Not Disturb to make space.'],
+    ['Final edits','shuffle',12,42,23,'Chase numbered pages in order while they drift through chat walls.'],
+    ['The Feed','feed',15,45,24,'Break 15 shields. Dodge the Feed’s predictions, trail blasts and triple shots.']
+  ].map(([name,kind,goal,seconds,par,tip],index)=>({
+    name,kind,goal,seconds,par,tip,index,lives:3,world:Math.floor(index/5),
+    boss:(index+1)%5===0,clock:'11:'+String(index===14?59:index*4).padStart(2,'0')
+  }))
   function restore(raw){
     let saved
     try{saved=JSON.parse(raw)}catch{}
+    // Keep scores only for matching boards from the six-stage edition.
+    // Players who already passed its second stage can still reach stage 3.
+    const legacy=saved?.rows?.length===6
     const rows=levels.map((_,i)=>{
-      const row=saved?.rows?.[i]
-      return {stars:Number.isInteger(row?.stars)?row.stars&7:0,
+      const row=legacy&&![0,2,3].includes(i)?null:saved?.rows?.[i]
+      return {stars:Number.isInteger(row?.stars)&&row.stars&1?row.stars&7:0,
         score:Number.isSafeInteger(row?.score)?Math.max(0,row.score):0,
         time:Number.isFinite(row?.time)&&row.time>0?row.time:0}
     })
+    const skip=legacy?!!(saved.rows[1]?.stars&1):saved?.skip===true
     const memory=Array.isArray(saved?.memory)?saved.memory.slice(-100).filter(a=>
       Array.isArray(a)&&a.length===8&&a.every(v=>Number.isFinite(v)&&Math.abs(v)<=1)):[]
-    return {rows,memory}
+    return {rows,memory,skip}
   }
-  function cleared(data){
-    const index=data.rows.findIndex(r=>!(r.stars&1))
-    return index===-1?count:index
+  function frontier(data){
+    const index=data.rows.findIndex((r,i)=>!r.stars&&!(i===1&&data.skip))
+    return index===-1?levels.length:index
   }
   function record(data,g){
-    const l=g.level, row=data.rows[l.index]
-    if(g.result!=='sent'||l.index>cleared(data))return 0
+    const l=g.level,row=data.rows[l.index]
+    if(g.result!=='sent'||l.index>frontier(data))return 0
     const stars=1|(g.time<=l.par?2:0)|(g.lives===l.lives?4:0)
     row.stars|=stars
     row.score=Math.max(row.score,g.score)
     row.time=Math.min(row.time||Infinity,g.time)
-    if(!l.fly&&!g.boss){
-      // Save normalized observations, never raw pointer events or a wall clock.
+    if(!l.boss){
       const learned=g.brain.samples.filter(s=>!s.fromSave).map(s=>
         [...s.features,s.dx/g.w,s.dy/g.h].map(v=>Math.round(v*1000)/1000))
       data.memory=data.memory.concat(learned).slice(-100)
@@ -64,192 +60,207 @@ const Campaign = ((P)=>{
     constructor(w,h,l,memory,rng){
       super(w,h,rng)
       this.rules=this.level=l
+      this.kind=l.kind
       this.deadline=l.seconds
-      // A short landscape viewport creates a much wider board.
       this.keySpeed=P.limit(Math.max(w,h)*.39,355,540)
       this.energy=l.index===0?70:40
-      this.nextPing=l.index===0?1.35:.65
-      this.boss=l.kind==='boss'
-      this.focus=l.kind==='focus'
-      if(this.focus){this.files.length=1;this.pageDelay=.32}
-      if(this.boss){
-        this.files=[]
-        this.spawnFile()
-        this.spawnFile()
-      }
+      this.nextPing=l.index===0?1.35:.8
+      this.boss=l.boss
+      this.focus=['focus','still'].includes(l.kind)
+      this.ordered=['order','shuffle'].includes(l.kind)
+      this.moving=['drift','cross','shuffle'].includes(l.kind)
+      this.relay=l.kind==='relay'
+      this.blasts=[]
+      this.trail=[]
+      this.nextSample=0
+      this.serial=0
+      this.pageDelay=this.focus?.32:this.ordered?.44:.82
+      this.files=[]
+      const count=this.focus?1:this.ordered?3:2
+      for(let i=0;i<count;i++)this.spawnFile()
       if(l.kind!=='draft'){
         this.brain.samples=memory.map(a=>({fromSave:true,features:a.slice(0,6),dx:a[6]*w,dy:a[7]*h}))
       }
       this.imported=this.brain.samples.length
     }
     spawnFile(){
+      // The base constructor spawns its own initial pages before level setup.
+      if(!this.level)return
       super.spawnFile()
-      if(this.boss){
-        const f=this.files.at(-1)
-        f.y=115+(f.y-40)*(this.h-155)/(this.h-80)
+      const f=this.files.at(-1)
+      f.number=++this.serial
+      if(this.boss)f.y=123+(f.y-40)*(this.h-163)/(this.h-80)
+      if(this.moving){
+        const angle=this.random()*Math.PI*2,speed=54+this.level.world*17
+        f.vx=Math.cos(angle)*speed
+        f.vy=Math.sin(angle)*speed
       }
+      if(this.kind==='time')f.bonus=f.number%3===2
+      if(this.relay)f.ready=this.time
     }
     get core(){
-      return {x:this.w*(.5+.24*Math.sin(this.time*1.18)),y:55+6*Math.sin(this.time*3)}
+      return {x:this.w*(.5+.24*Math.sin(this.time*1.18)),y:56+6*Math.sin(this.time*3)}
+    }
+    get phase(){return Math.min(2,Math.floor(this.pages*3/this.level.goal))}
+    get ability(){
+      return ({
+        king:['AIM LOCK','CHAT STORM','TWIN SHOT'],
+        owl:['NIGHT STRIKE','ECHO BLAST','TRAIL STORM'],
+        feed:['AIM LOCK','CHAT + ECHO','TRIPLE SHOT']
+      })[this.kind]?.[this.phase]
+    }
+    step(dt,input){
+      if(this.result)return
+      if(this.moving)for(const f of this.files){
+        for(const [axis,size] of [['x',this.w],['y',this.h]]){
+          const v='v'+axis
+          f[axis]+=f[v]*dt
+          if(f[axis]<44||f[axis]>size-44){
+            f[axis]=P.limit(f[axis],44,size-44)
+            f[v]*=-1
+          }
+        }
+      }
+      if(this.time>=this.nextSample){
+        this.trail.unshift({x:this.player.x,y:this.player.y})
+        this.trail.length=Math.min(9,this.trail.length)
+        this.nextSample=this.time+.12
+      }
+      this.blasts=this.blasts.filter(b=>b.at+.35>this.time)
+      if(this.linkUntil&&this.time+dt>=this.linkUntil){
+        this.linkUntil=0
+        this.emit('miss',this.player,'RELINK')
+      }
+      super.step(dt,input)
     }
     pickUp(dt=0){
-      if(!this.focus)return super.pickUp()
-      const f=this.files[0]
-      if(!f||f.ready>this.time)return
-      if(Math.hypot(this.player.x-f.x,this.player.y-f.y)>38){f.progress=0;return}
-      f.progress=(f.progress||0)+dt
-      if(f.progress>=.5){
-        this.collect(this.files.shift())
-        if(!this.result)this.spawnFile()
-      }
-    }
-    attack(){
-      const n=this.pattern++
-      if(this.boss){
-        // Every fifth page changes what the boss can throw at you.
-        if(this.pages>=5&&n%4===1)this.groupChat()
-        else {
-          const target=this.aim(), core=this.core
-          this.savedMatches=target.savedMatches||0
-          const distance=Math.hypot(target.x-core.x,target.y-core.y)
-          const angle=Math.atan2(target.y-core.y,target.x-core.x)
-          const spread=this.pages>=10?[-.33,0,.33]:[0]
-          for(const d of spread){
-            const a=angle+d, speed=Math.min(460,Math.max(220,distance/.58))
-            this.pings.push({...core,warning:core,origin:true,closest:Infinity,
-              vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,warn:.52,
-              target:d?{x:core.x+distance*Math.cos(a),y:core.y+distance*Math.sin(a)}:target,
-              message:['Reels',d?'Watch next':'For you']})
-          }
-          this.emit('warn',core)
-        }
-        this.nextPing=this.time+(this.pages<5?1.25:this.pages<10?1.05:.94)
-      }else if(this.level.kind==='chat'&&n%3===0){
-        this.groupChat()
-        this.nextPing=this.time+2.05
-      }else{
-        this.launch()
-        const ping=this.pings.at(-1)
-        const easy=this.level.kind==='draft'
-        ping.vx*=easy?.62:.88
-        ping.vy*=easy?.62:.88
-        ping.warn=easy?.9:.68
-        this.nextPing=this.time+(easy?2.1:this.focus?1.25:1.38)
-      }
-    }
-    collect(f){
-      super.collect(f)
-      if(this.boss&&this.pages%5===0&&!this.result){
-        this.emit('phase',this.core,this.pages===5?'CHAT STORM':'TRIPLE SHOT')
-      }
-    }
-  }
-
-  // A three-lane course. Gates are timed in world space. In Rush Hour,
-  // a transition table learns which lane the player visits after each lane.
-  class Flight extends P.Game {
-    constructor(w,h,l,rng){
-      super(w,h,rng)
-      this.level=this.rules=l
-      this.deadline=l.seconds
-      this.fly=true
-      this.fast=l.kind==='rush'
-      this.files=[]
-      this.gates=[]
-      this.lane=0
-      this.bank=0
-      this.player.y=h*.79
-      this.laneWidth=Math.min(w*.30,h*.43)
-      this.interval=this.fast?1.04:1.56
-      this.arrival=2.65
-      this.index=0
-      this.previous=0
-      this.history=Array.from({length:3},()=>[0,0,0])
-      this.fillRoad()
-    }
-    fillRoad(){
-      while(this.arrival-this.time<6){
-        const id=this.index++
-        const options=[-1,0,1].filter(i=>i!==this.lastPage)
-        const page=!id?0:options[Math.floor(this.random()*options.length)]
-        this.lastPage=page
-        const hazards=[]
-        if(!this.fast&&id>0)hazards.push([-1,0,1].filter(i=>i!==page)[id%2])
-        this.gates.push({id,page,at:this.arrival,hazards})
-        this.arrival+=this.interval
-      }
-    }
-    steer(lane){
-      if(this.result)return
-      const next=P.limit(Math.round(lane),-1,1)||0
-      if(next===this.lane)return
-      this.bank=this.lane-next
-      this.lane=next
-      this.player.x=this.w/2+this.lane*this.laneWidth
-    }
-    point(x){this.steer((x-this.w/2)/this.laneWidth)}
-    arm(gate){
-      const counts=this.history[this.previous+1]
-      // Tie break toward the current lane, then the centre.
-      gate.guess=[this.lane,0,-1,1].sort((a,b)=>counts[b+1]-counts[a+1])[0]
-      gate.trained=counts.some(v=>v>0)
-      const other=[-1,0,1].filter(i=>i!==gate.page)
-      gate.hazards=[other.includes(gate.guess)?gate.guess:other[0]]
-      if(gate.id%3===2)gate.hazards=other
-      gate.armed=true
-      this.emit('warn',this.player)
-    }
-    pass(gate){
-      if(this.fast){
-        this.history[this.previous+1][this.lane+1]++
-        this.previous=this.lane
-        if(gate.trained){
-          this.brain.predictions++
-          if(gate.guess===this.lane)this.brain.correct++
-        }
-      }
-      if(gate.page===this.lane)this.collect(this.player)
-      else {
-        this.chain=this.streakUntil=0
-        if(this.shield<=0&&this.safe<=0&&gate.hazards.includes(this.lane)){
+      const near=(f,r)=>Math.hypot(this.player.x-f.x,this.player.y-f.y)<=r
+      for(const b of this.blasts){
+        if(!b.spent&&this.time>=b.at&&near(b,b.r)){
+          b.spent=true
           this.collide({...this.player,closest:Infinity})
-        }else this.emit('miss',this.player,'MISSED')
+          if(this.result)return
+        }
+      }
+      if(!this.focus&&!this.ordered&&!this.relay)return super.pickUp()
+      const f=this.files[this.linkUntil?1:0]
+      if(!f||f.ready>this.time)return
+      if(!near(f,this.focus?38:32)){f.progress=0;return}
+      if(this.focus){
+        f.progress=(f.progress||0)+dt
+        if(f.progress<.5)return
+      }
+      if(this.relay&&!this.linkUntil){
+        this.linkUntil=this.time+3
+        this.emit('page',f,'LINK!')
+        return
+      }
+      this.linkUntil=0
+      this.files.splice(0,this.relay?2:1)
+      this.collect(f)
+      if(!this.result&&(this.relay||this.level.goal-this.pages>this.files.length)){
+        this.spawnFile()
+        if(this.relay)this.spawnFile()
       }
     }
     mute(){
       if(!super.mute())return false
-      for(const gate of this.gates){
-        if(gate.at-this.time>this.shield)break
-        gate.muted=true
-      }
+      this.silenced+=this.blasts.length
+      this.score+=30*this.blasts.length
+      this.blasts=[]
       return true
     }
-    step(dt){
-      if(this.result)return
-      this.time=Math.min(this.deadline,this.time+dt)
-      if(this.remaining<=0){this.result='late';return}
-      this.shield=Math.max(0,this.shield-dt)
-      this.safe=Math.max(0,this.safe-dt)
-      this.bank*=Math.exp(-dt*7)
-      if(this.time>=this.streakUntil)this.chain=0
-      const gate=this.gates[0]
-      if(this.fast&&!gate.armed&&gate.at-this.time<=1.02)this.arm(gate)
-      if(gate.at<=this.time){
-        this.gates.shift()
-        if(gate.muted){
-          this.silenced+=gate.hazards.length
-          this.score+=30*gate.hazards.length
-          gate.hazards=[]
-        }
-        this.pass(gate)
-        this.fillRoad()
+    burst(count){
+      for(let i=0;i<count;i++){
+        const p=this.trail[i*3]||this.player
+        if(this.blasts.some(b=>Math.hypot(b.x-p.x,b.y-p.y)<55))continue
+        this.blasts.push({x:p.x,y:p.y,r:67,at:this.time+1+i*.14})
       }
+      this.emit('warn',this.player)
+    }
+    sideChat(){
+      const rows=Math.max(3,Math.floor(this.h/82)),step=this.h/rows
+      const gap=Math.floor(this.random()*rows),dir=this.random()<.5?1:-1
+      const x=dir>0?-60:this.w+60
+      for(let i=0;i<rows;i++){
+        if(i===gap)continue
+        const y=step*(i+.5)
+        this.pings.push({x,y,vx:dir*P.limit(this.w/3,210,400),vy:0,
+          warning:{x:dir>0?12:this.w-12,y},target:{x:dir>0?this.w-12:12,y},
+          row:true,side:true,gap:i===(gap===0?1:0)?step*(gap+.5):null,
+          message:['Chat','Ping!'],warn:.95,closest:Infinity})
+      }
+      this.emit('warn',this.player)
+    }
+    volley(spread){
+      const target=this.aim(),core=this.core
+      this.savedMatches=target.savedMatches||0
+      const distance=Math.hypot(target.x-core.x,target.y-core.y)
+      const angle=Math.atan2(target.y-core.y,target.x-core.x)
+      for(const d of spread){
+        const a=angle+d,speed=P.limit(distance/.58,220,this.kind==='king'?340:460)
+        this.pings.push({...core,warning:core,origin:true,closest:Infinity,
+          vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,warn:this.kind==='king'?.78:.58,
+          target:d?{x:core.x+distance*Math.cos(a),y:core.y+distance*Math.sin(a)}:target,
+          message:['Reels',d?'Watch next':'For you']})
+      }
+      this.emit('warn',core)
+    }
+    attack(){
+      const n=this.pattern++,k=this.kind
+      let pace=1.38
+      if(this.boss){
+        const phase=this.phase
+        if(k==='king'){
+          if(phase&&n%2===1)this.groupChat()
+          else this.volley(phase===2?[0,.34]:[0])
+          pace=1.6
+        }else if(k==='owl'){
+          if(n%2===0)this.burst(1+phase)
+          else this.volley([0])
+          pace=1.22-phase*.12
+        }else{
+          if(phase&&n%4===1)this.groupChat()
+          else if(phase&&n%4===2)this.burst(3)
+          else this.volley(phase===2?[-.33,0,.33]:[0])
+          pace=1.18-phase*.13
+        }
+      }else if((k==='chat'||k==='shuffle')&&n%3===0){
+        this.groupChat()
+        pace=k==='chat'?2.05:1.65
+      }else if(k==='side'){
+        if(n%2)this.groupChat()
+        else this.sideChat()
+        pace=1.85
+      }else if((k==='burst'||k==='still')&&n%2===0){
+        this.burst(k==='still'?2:1)
+        pace=1.24
+      }else if(k==='cross'){
+        this.launch()
+        this.launch(true)
+        pace=1.72
+      }else{
+        this.launch()
+        const ping=this.pings.at(-1)
+        const easy=this.level.index<2
+        ping.vx*=easy?.62:.88
+        ping.vy*=easy?.62:.88
+        ping.warn=easy?.9:.68
+        pace=easy?2.1:this.focus?1.25:1.38
+      }
+      this.nextPing=this.time+pace
+    }
+    collect(f){
+      const old=this.phase
+      if(f.bonus){
+        this.deadline+=4
+        this.emit('phase',f,'+4 SECONDS')
+      }
+      super.collect(f)
+      if(this.boss&&!this.result&&this.phase!==old)this.emit('phase',this.core,this.ability)
     }
   }
-  function create(w,h,index,memory=[],rng=Math.random){
-    const level=levels[index]
-    return level.fly?new Flight(w,h,level,rng):new Board(w,h,level,memory,rng)
-  }
-  return {levels,create,restore,cleared,record}
+  const create=(w,h,index,memory=[],rng=Math.random)=>new Board(w,h,levels[index],memory,rng)
+  return {levels,worlds,create,restore,frontier,record}
 })(typeof module!=='undefined'?require('./engine.js'):Panic)
 if(typeof module!=='undefined')module.exports=Campaign

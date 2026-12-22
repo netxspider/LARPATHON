@@ -36,7 +36,6 @@ const icons={
   expand:'M3 3h7v2H5v5H3zM14 3h7v7h-2V5h-5zM3 14h2v5h5v2H3zM19 14h2v7h-7v-2h5z',
   play:'M5 3h3v2h3v2h3v2h3v2h3v2h-3v2h-3v2h-3v2H8v2H5z',
   question:'M5 2h14v2h3v16h-3v2H5v-2H2V4h3zM6 4v2H4v12h2v2h12v-2h2V6h-2V4z M8 7h8v5h-3v2h-2v-4h3V9h-4v1H8z M11 16h2v2h-2z',
-  plane:'M1 11L23 2l-7 20-5-7 8-9-10 8z',
   lock:'M6 10V6h2V4h8v2h2v4h3v11H3V10z M9 10h6V7H9z M11 14v4h2v-4z',
   cup:'M5 3h14v2h4v7h-3v2h-4v2h-3v3h5v2H6v-2h5v-3H8v-2H4v-2H1V5h4z M3 7v3h2v2h2V9H6V7zM18 7v2h-1v3h2v-2h2V7zM8 5v5h2V5z',
   close:'M4 6l2-2 6 6 6-6 2 2-6 6 6 6-2 2-6-6-6 6-2-2 6-6z',

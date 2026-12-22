@@ -65,9 +65,10 @@ class Stage {
       const {x,y}=p.warning
       const tx=p.target.x,ty=p.target.y
       if(p.gap!=null) {
-        const edge=p.vy>0?0:g.h-76
-        this.box(p.gap-42,edge,84,76,6,'#76f4db26')
-        this.text('GAP',p.gap,edge+44,16,mint)
+        const gx=p.side?(p.vx>0?39:g.w-39):p.gap
+        const gy=p.side?p.gap:(p.vy>0?39:g.h-39)
+        this.box(gx-38,gy-38,76,76,6,'#76f4db26')
+        this.text('GAP',gx,gy+6,16,mint)
       }
       c.save()
       c.beginPath()
@@ -108,18 +109,11 @@ class Stage {
       this.canvas.height=height
     }
     c.setTransform(width/w,0,0,height/h,0,0)
-    if(g.fly){
-      Skyway.flight(this,g)
-      c.save()
-      this.effects(g)
-      c.restore()
-      return
-    }
     c.fillStyle=g.shield>0?'#102535':'#17132f'
     c.fillRect(0,0,w,h)
     c.save()
     if(g.level){
-      Skyway.backdrop(this,g)
+      Scenery.backdrop(this,g)
       if(g.shield>0){
         c.fillStyle='#146c6f55'
         c.fillRect(0,0,w,h)
@@ -155,8 +149,44 @@ class Stage {
       if(t<2)this.text('GHOST',Panic.limit(x,35,w-35),Math.min(h-6,y+33),12,'#d8b3ff')
       c.restore()
     }
+    for(const b of g.blasts||[]){
+      const dt=b.at-t
+      c.beginPath()
+      c.arc(b.x,b.y,b.r,0,Math.PI*2)
+      c.fillStyle=b.spent?'#fd668d20':dt>0?'#ff47712e':'#ff476caa'
+      c.fill()
+      c.strokeStyle='#ff6286'
+      c.lineWidth=2
+      c.stroke()
+      if(dt>0){
+        c.beginPath()
+        c.arc(b.x,b.y,b.r*Math.min(1,dt),0,Math.PI*2)
+        c.strokeStyle='#ff9bae'
+        c.stroke()
+        this.text('!',b.x,b.y+7,20,'#ffd1db')
+      }
+    }
+    if(g.relay&&g.files.length===2){
+      const [a,b]=g.files
+      c.setLineDash([6,7])
+      c.beginPath()
+      c.moveTo(a.x,a.y)
+      c.lineTo(b.x,b.y)
+      c.strokeStyle=g.linkUntil?mint:'#acadd57d'
+      c.lineWidth=3
+      c.stroke()
+      c.setLineDash([])
+    }
     for(const f of g.files) {
       const y=f.y+(this.reduced?0:3*Math.sin(t*5+f.x))
+      const first=g.files[0]===f
+      const linked=g.relay&&!first
+      const inactive=g.ordered&&!first||g.relay&&(first?!!g.linkUntil:!g.linkUntil)
+      if(inactive){
+        this.box(f.x-20,y-22,40,44,8,linked?'#184846':'#3a3058')
+        this.text(g.ordered?String(f.number):linked?'B':'A',f.x,y+7,20,linked?mint:'#c7bbdd')
+        continue
+      }
       if(f.ready>t){
         c.strokeStyle='#ffda65'
         c.lineWidth=3
@@ -180,9 +210,13 @@ class Stage {
         c.stroke()
         this.text('STAY',f.x,y>g.h-60?y-44:y+54,13,mint)
       }
-      this.glow(f.x,y,50,'#ffcf4977')
-      this.box(f.x-20,y-22,40,44,8,gold)
-      sprite(c,'file',f.x-19,y-21,3)
+      const tint=f.bonus?'#62caff':linked?mint:gold
+      this.glow(f.x,y,50,tint+'77')
+      this.box(f.x-20,y-22,40,44,8,tint)
+      if(g.ordered||g.relay||f.bonus){
+        this.text(f.bonus?'+4s':g.ordered?String(f.number):linked?'B':'A',f.x,y+7,f.bonus?18:21,ink)
+        if(linked)this.text((g.linkUntil-t).toFixed(1)+'s',f.x,y>g.h-65?y-32:y+43,16,mint)
+      }else sprite(c,'file',f.x-19,y-21,3)
       if(!this.reduced) {
         c.fillStyle='#fff5b1'
         for(let i=0;i<3;i++){
@@ -192,7 +226,7 @@ class Stage {
         }
       }
     }
-    if(g.boss)Skyway.boss(this,g)
+    if(g.boss)Scenery.boss(this,g)
     for(const ping of g.pings) this.alert(ping,g)
     const p=g.player
     if(!this.reduced) {
