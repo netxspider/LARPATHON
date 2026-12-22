@@ -32,7 +32,7 @@ class Stage {
     this.shake=0
   }
   effect(e,t) {
-    const color={hit:pink,mute:mint,graze:mint,pop:'#c19bff',page:gold}[e.type]
+    const color={hit:pink,mute:mint,graze:mint,pop:'#c19bff',page:gold,miss:pink,phase:pink}[e.type]
     if(!color) return
     this.fx.push({...e,t,color})
     if(e.type==='hit' && !this.reduced) this.shake=t+.22
@@ -82,8 +82,10 @@ class Stage {
       if(!p.row)c.arc(tx,ty,9+p.warn*19,0,Math.PI*2)
       c.stroke()
       c.restore()
-      this.box(x-12,y-12,24,24,7,pink)
-      this.text('!',x,y+7,20,ink)
+      if(!p.origin){
+        this.box(x-12,y-12,24,24,7,pink)
+        this.text('!',x,y+7,20,ink)
+      }
       if(p.target.learned) this.text('AI',tx,ty+4,11,'#ff95b2')
       return
     }
@@ -106,17 +108,31 @@ class Stage {
       this.canvas.height=height
     }
     c.setTransform(width/w,0,0,height/h,0,0)
+    if(g.fly){
+      Skyway.flight(this,g)
+      c.save()
+      this.effects(g)
+      c.restore()
+      return
+    }
     c.fillStyle=g.shield>0?'#102535':'#17132f'
     c.fillRect(0,0,w,h)
     c.save()
+    if(g.level){
+      Skyway.backdrop(this,g)
+      if(g.shield>0){
+        c.fillStyle='#146c6f55'
+        c.fillRect(0,0,w,h)
+      }
+    }
     if(t<this.shake) c.translate(Math.sin(134*t)*5,Math.cos(118*t)*5)
     this.glow(w*.65,h*.4,h*.85,'#714dbe36')
     c.fillStyle='#b39bec28'
     for(let x=12;x<w;x+=30) for(let y=12;y<h;y+=30) c.fillRect(x,y,2,2)
-    if(g.waveName==='Autoplay'){
+    if(!g.level&&g.waveName==='Autoplay'){
       this.glow(w*.5,h,250,'#e33c9933')
     }
-    if(g.chain>=2){
+    if(g.chain>=2&&!g.boss){
       const color=g.chain===5?gold:mint
       this.text('×'+g.chain+' COMBO',w/2,35,23,color)
       this.box(w/2-54,44,108*(g.streakUntil-t)/2.4,3,1,color)
@@ -152,6 +168,18 @@ class Stage {
         c.globalAlpha=1
         continue
       }
+      if(g.focus){
+        c.lineWidth=5
+        c.strokeStyle='#8976a9'
+        c.beginPath()
+        c.arc(f.x,y,36,0,Math.PI*2)
+        c.stroke()
+        c.strokeStyle=mint
+        c.beginPath()
+        c.arc(f.x,y,36,-Math.PI/2,-Math.PI/2+(f.progress||0)*Math.PI*4)
+        c.stroke()
+        this.text('STAY',f.x,y>g.h-60?y-44:y+54,13,mint)
+      }
       this.glow(f.x,y,50,'#ffcf4977')
       this.box(f.x-20,y-22,40,44,8,gold)
       sprite(c,'file',f.x-19,y-21,3)
@@ -164,6 +192,7 @@ class Stage {
         }
       }
     }
+    if(g.boss)Skyway.boss(this,g)
     for(const ping of g.pings) this.alert(ping,g)
     const p=g.player
     if(!this.reduced) {
@@ -186,6 +215,16 @@ class Stage {
     }
     if(!this.mouse) sprite(c,'cursor',p.x-12,p.y-17,2.6)
     if(t<2.5 && !g.pages) this.text('YOU',p.x,Math.max(18,p.y-25),13,mint)
+    this.effects(g)
+    c.restore()
+    if(g.shield>0 || g.safe>1.2){
+      c.strokeStyle=g.shield?mint:pink
+      c.lineWidth=9
+      c.strokeRect(0,0,w,h)
+    }
+  }
+  effects(g){
+    const c=this.c,t=g.time,w=g.w
     this.fx=this.fx.filter(e=>t-e.t<.75)
     for(const e of this.fx){
       const a=(t-e.t)/.75
@@ -202,12 +241,6 @@ class Stage {
       const y=underCombo?e.y+48+15*a:Math.max(25,e.y-25-35*a)
       this.text(e.text,x+1,y+2,19,ink)
       this.text(e.text,x,y,19,e.color)
-    }
-    c.restore()
-    if(g.shield>0 || g.safe>1.2){
-      c.strokeStyle=g.shield?mint:pink
-      c.lineWidth=9
-      c.strokeRect(0,0,w,h)
     }
   }
 }

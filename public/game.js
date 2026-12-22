@@ -7,12 +7,10 @@ const score=n=>n.toLocaleString('en-US')
 const modes=[...document.querySelectorAll('[data-mode]')]
 let choice='classic', recordKey, earned
 const missions={
-  classic:'Finish your assignment before midnight.<br>15 pages, 45 seconds, three hearts.',
   daily:'One route for everyone. Just one heart.<br>15 pages in 30 seconds. Resets at midnight IST.',
   overtime:'Survive the all-nighter.<br>Start with 18 seconds. Each page adds one.'
 }
 const goals={
-  classic:['Send the assignment','Finish in 15s','Keep all 3 hearts'],
   daily:['Send the assignment','Finish in 12s','Win without DND'],
   overtime:['Reach 15 pages','Reach 30 pages','Reach 50 pages']
 }
@@ -29,6 +27,41 @@ function showRecord(){
   $('#stars').title=goals[choice].join(' • ')
   $('#stars').setAttribute('aria-label',goals[choice].map((goal,i)=>goal+(earned&(1<<i)?' earned':' unearned')).join(', '))
 }
+const campaign=Campaign.restore(get('panic.campaign'))
+const levels=Campaign.levels
+const starCount=()=>campaign.rows.reduce((sum,r)=>sum+[1,2,4].filter(n=>n&r.stars).length,0)
+let levelIndex=Math.min(Campaign.cleared(campaign),levels.length-1)
+function selectLevel(index){
+  const cleared=Campaign.cleared(campaign)
+  if(index>cleared)return
+  levelIndex=index
+  const level=levels[index],row=campaign.rows[index]
+  goals.classic=['Clear level','Finish in '+level.par+'s','Keep 3 hearts']
+  $('#when').textContent=level.clock+' PM'
+  $('#progress').textContent=cleared+' / '+levels.length+' cleared'
+  $('#total').textContent='★ '+starCount()+'/'+(levels.length*3)
+  $('#levelName').textContent=(index+1)+'. '+level.name
+  $('#levelBest').textContent=row.time?'Best '+row.time.toFixed(1)+'s · '+score(row.score)+' pts':level.goal+' pages · '+level.seconds+'s'
+  $('#task').textContent=level.task
+  $('#startLabel').textContent=(row.stars?'Replay ':'Play ')+'level '+(index+1)
+  levels.forEach((l,i)=>{
+    const node=$('#level'+i),mask=campaign.rows[i].stars
+    const stars=[1,2,4].map(n=>mask&n?'★':'☆').join('')
+    node.disabled=i>cleared
+    node.setAttribute('aria-pressed',String(i===index))
+    node.classList.toggle('won',!!mask)
+    node.title='Level '+(i+1)+' · '+l.name+' · '+(node.disabled?'Locked':mask?stars:'Ready')+' — '+l.task
+    node.setAttribute('aria-label',node.title)
+    node.innerHTML='<span>'+(l.fly?icon('plane'):l.kind==='boss'?icon('bot'):String(i+1))+'</span>'+
+      '<small>'+(mask?stars:node.disabled?icon('lock'):'◆')+'</small>'
+  })
+}
+levels.forEach((_,i)=>{
+  const node=document.createElement('button')
+  node.id='level'+i
+  node.onclick=()=>{selectLevel(i);tone(392+i*55)}
+  $('#route').append(node)
+})
 let ghost=null
 function localGhost(day){
   try{
@@ -43,14 +76,20 @@ function friendTimes(){
   return Panic.readRace(window.location?.hash,Panic.dayKey())
 }
 function selectMode(name){
-  const key=name==='classic'?'panic.best':'panic.'+name+(name==='daily'?'.'+Panic.dayKey():'')
+  const classic=name==='classic'
+  $('#menu').classList.toggle('classic',classic)
+  $('#campaign').hidden=!classic
+  $('#mission').hidden=$('.record').hidden=classic
   choice=name
+  for(const btn of modes)btn.setAttribute('aria-pressed',String(btn.dataset.mode===choice))
+  if(classic)return selectLevel(levelIndex)
+  $('#startLabel').textContent='Start game'
+  const key='panic.'+name+(name==='daily'?'.'+Panic.dayKey():'')
   if(recordKey!==key){
     recordKey=key
     best=Number(get(key))||0
     earned=Number(get(key+'.stars'))||0
   }
-  for(const btn of modes)btn.setAttribute('aria-pressed',String(btn.dataset.mode===choice))
   const daily=name==='daily'
   if(daily&&ghost?.day!==Panic.dayKey())ghost=localGhost(Panic.dayKey())
   $('#mission').innerHTML=daily&&friendTimes()?'Race a friend’s page times.<br>One heart. 15 pages. 30 seconds.':
@@ -145,6 +184,15 @@ function home(){
 function how(){
   enableAudio()
   tone(550)
+  if(choice==='classic'){
+    const l=levels[levelIndex]
+    return modal('help','LEVEL '+(levelIndex+1)+' / '+levels.length+' · '+l.name,'How to play',
+      '<div class="tip">'+icon(l.fly?'plane':'page')+'<div><strong>'+l.task+'</strong> '+l.tip+'</div></div>'+
+      '<div class="tip">'+icon('heart')+'<div>'+(l.fly?'Red gates cost a heart.':'Move with the mouse, arrows, WASD or drag. Dodge the pings.')+' Finish with at least one heart.</div></div>'+
+      '<div class="tip">'+icon('moon')+'<div>Pages charge Do Not Disturb. Tap it or press Space when full for three quiet seconds.</div></div>'+
+      '<p>Clear six levels to submit before midnight. Progress saves in this browser.</p>'+medals(campaign.rows[levelIndex].stars),
+      $('#startLabel').textContent,start)
+  }
   const extra=choice==='overtime'?'Quiet lasts 1.6 seconds. The timer caps at 18.':'Quiet lasts three seconds.'
   modal('help',Panic.modes[choice].name.toUpperCase(),'How to play',
     '<div class="tip">'+icon('page')+'<div><strong>'+missions[choice]+'</strong> Move with the mouse, arrows or WASD. On mobile, drag. Collect pages as they turn gold.</div></div>'+
@@ -156,7 +204,7 @@ function how(){
 function pause(){
   if(mode!=='play')return
   modal('pause','CLOCK STOPPED','Paused',
-    '<p>Collect the gold pages. Dodge notifications. Press Space or tap Do Not Disturb when charged.</p>'+
+    '<p>'+(game.level?.tip||'Collect the gold pages. Dodge notifications.')+' Press Space or tap Do Not Disturb when charged.</p>'+
     '<button id="soundPause"></button>', 'Resume',resume)
   const btn=$('#soundPause')
   const label=()=>btn.textContent=sound?'Sound on':'Sound off'
@@ -179,14 +227,21 @@ function start(){
   const aspect=canvas.clientWidth/canvas.clientHeight
   const base=aspect<1?455:545
   selectMode(choice)
-  game=new Panic.Game(base*Math.max(1,aspect),base*Math.max(1,1/aspect),Math.random,choice)
+  const w=base*Math.max(1,aspect),h=base*Math.max(1,1/aspect)
+  game=choice==='classic'?Campaign.create(w,h,levelIndex,campaign.memory):new Panic.Game(w,h,Math.random,choice)
+  $('#meter').hidden=!game.level
+  $('#arena').classList.toggle('flight',!!game.fly)
   const friend=choice==='daily'&&friendTimes()
   stage.ghost=choice==='daily'&&!friend&&ghost?ghost.track:null
   game.rival=choice==='daily'?(friend||ghost?.times):null
   game.rivalName=friend?'Friend':'Ghost'
   stage.reset()
   clock=0
-  $('#hint').textContent=coarse?'Drag to collect the gold pages':'Mouse or arrows • Collect gold pages'
+  $('#hint').textContent=game.fly?(coarse?'Tap a lane to fly through gold':'Mouse or ← → • Fly through gold'):
+    game.focus?'Stay on each page for half a second':
+    game.boss?'Break the shields • Dodge the red sights':
+    game.level?.kind==='chat'?'Slip through the mint gap':
+    coarse?'Drag to collect the gold pages':'Mouse or arrows • Collect gold pages'
   update()
   stage.draw(game)
   resume()
@@ -210,7 +265,8 @@ function replay(g){
     '<circle cx="'+u+'" cy="'+v+'" r="7" stroke="#ff7190" stroke-width="2" fill="none"/>'+
     '<circle cx="'+x+'" cy="'+y+'" r="4" fill="#76f4db"/></svg>'+
     '<div><b>Fooled AI '+misses+'/'+brain.predictions+'</b><small>Last prediction · '+Panic.forecastDelay+'s</small>'+
-    '<span>○ AI aim</span> <em>● You</em></div></div>'
+    '<span>○ AI aim</span> <em>● You</em>'+
+    (g.boss?'<small>'+item.guess.savedMatches+'/5 matches from earlier levels</small>':'')+'</div></div>'
 }
 async function copyChallenge(){
   const g=game,btn=$('#share')
@@ -229,7 +285,36 @@ async function copyChallenge(){
   }
 }
 $('#share').onclick=copyChallenge
+function finishLevel(g){
+  const l=g.level,won=g.result==='sent',next=levels[l.index+1]
+  const stars=Campaign.record(campaign,g)
+  if(won)save('panic.campaign',JSON.stringify(campaign))
+  const complete=won&&!next
+  let preview=''
+  if(complete){
+    preview='<div class="next"><b>Midnight · '+starCount()+'/18 stars</b>'+l.done+' Replay any level for missing stars or race your ghost in Daily.</div>'
+  }else if(won){
+    const warning=next.kind==='boss'&&campaign.memory.length?
+      'The Feed saved '+campaign.memory.length+' moves. Break its shields with gold pages. Turn away when it locks on.':next.tip
+    preview='<div class="next"><b>'+next.clock+' PM · '+next.name+'</b>'+warning+'</div>'
+  }else preview='<p class="coach">'+l.tip+'</p>'
+  const ai=g.fly?(g.brain.predictions?'<p class="coach">Fooled the lane predictor '+(g.brain.predictions-g.brain.correct)+'/'+g.brain.predictions+' times</p>':''):
+    g.brain.lastForecast?replay(g):''
+  const title=complete?'Assignment sent!':won?'Level cleared!':g.result==='hit'?'Lost focus!':'Out of time!'
+  const label='LEVEL '+(l.index+1)+' / '+levels.length+' · '+l.name
+  $('#share').textContent='Copy challenge'
+  modal('result',label,title,
+    (won&&!complete?'<p class="coach">'+l.done+'</p>':'')+
+    '<div class="totals">'+score(g.score)+' pts · '+g.pages+'/'+l.goal+' pages · '+g.time.toFixed(1)+'s</div>'+
+    medals(stars)+ai+preview,complete?'Play Daily':won?'Next level →':'Retry level',()=>{
+      if(complete)selectMode('daily')
+      start()
+    })
+  if(won&&next)levelIndex=next.index
+  notes(complete?[392,523,659,784,1047,1319,1568]:won?[523,659,784,1047]:[330,247,196,147])
+}
 function finish(){
+  if(game.level)return finishLevel(game)
   const g=game, won=g.result==='sent', record=g.score>best, endless=choice==='overtime'
   const previous=best
   const daily=choice==='daily'
@@ -250,7 +335,7 @@ function finish(){
   }else if(faster)race='Ghost saved · Race your best route on retry'
 
   const badges=endless?[15,30,50].map(n=>g.pages>=n):
-    [won,won&&g.time<=(choice==='daily'?12:15),won&&(choice==='daily'?!g.clears:g.lives===3)]
+    [won,won&&g.time<=12,won&&!g.clears]
   const mask=badges.reduce((sum,flag,i)=>sum+(flag?1<<i:0),0)
   const unlocked=mask&~earned
   earned|=mask
@@ -280,13 +365,20 @@ function update(){
   const text=(id,value)=>{const el=$(id);if(el.textContent!==value)el.textContent=value}
   text('#points',score(g.score))
   text('#timer','0:'+String(Math.ceil(g.remaining)).padStart(2,'0'))
-  text('#count',g.pages+(choice==='overtime'?'':'/'+Panic.goal))
+  text('#count',g.pages+(choice==='overtime'?'':'/'+g.rules.goal))
+  if(g.level){
+    const meter=$('#meter i')
+    if(meter.dataset.pages!==String(g.pages)){
+      meter.dataset.pages=g.pages
+      meter.style.width=g.pages/g.rules.goal*100+'%'
+    }
+  }
   if(g.rival){
     const pace=g.rival.filter(t=>t<=Math.round(g.time*100)).length
     const delta=g.pages-pace
     text('#round',g.rivalName+' '+pace+' · '+(delta>0?'+'+delta:delta===0?'TIE':delta))
-  }else text('#round',g.rules.name+' / '+g.wave)
-  text('#pattern',g.waveName)
+  }else text('#round',g.level?'Level '+(g.level.index+1)+' / '+levels.length:g.rules.name+' / '+g.wave)
+  text('#pattern',g.level?.name||g.waveName)
   $('#timer').classList.toggle('urgent',g.remaining<=5)
   const hearts=$('#hearts')
   const lifeKey=g.lives+'/'+g.rules.lives
@@ -296,8 +388,8 @@ function update(){
     hearts.innerHTML=icon('heart').repeat(g.lives)+'<span class="lost">'+icon('heart').repeat(g.rules.lives-g.lives)+'</span>'
   }
   const n=g.brain.samples.length
-  text('#ai',n<5?'AI learning…':'AI predicting')
-  text('#samples',g.brain.predictions?'Fooled '+(g.brain.predictions-g.brain.correct)+'/'+g.brain.predictions:n+' move samples')
+  text('#ai',g.fly?(g.fast?'AI reads lanes':'Steer L / R'):g.boss&&g.imported?'AI remembers':n<5?'AI learning…':'AI predicting')
+  text('#samples',g.boss&&g.savedMatches!=null?g.savedMatches+'/5 past moves':g.fly&&!g.brain.predictions?(g.fast?'Learning…':'Follow gold'):g.brain.predictions?'Fooled '+(g.brain.predictions-g.brain.correct)+'/'+g.brain.predictions:n+' move samples')
   const active=g.shield>0
   const button=$('#mute')
   const disabled=active||g.energy<100
@@ -307,7 +399,7 @@ function update(){
     button.style.setProperty('--charge',g.energy+'%')
   }
   text('#charge',active?'Quiet • '+g.shield.toFixed(1)+'s':g.energy<100?'DND • '+g.energy+'%':'Do Not Disturb')
-  $('#hint').hidden=g.time>3 || g.pages>0
+  $('#hint').hidden=g.time>(g.fly?2:3) || g.pages>0
   for(const e of g.events){
     stage.effect(e,g.time)
     if(e.type==='page'){
@@ -317,7 +409,7 @@ function update(){
     if(e.type==='hit')tone(110,0,.25,'square')
     if(e.type==='graze')tone(990,0,.08)
     if(e.type==='mute')notes([1047,784,659,523])
-    if(e.type==='wave')notes([440,660,880])
+    if(e.type==='phase'||e.type==='wave')notes([440,660,880])
     if(e.type==='warn')tone(290,0,.08)
   }
   g.events.length=0
@@ -352,7 +444,7 @@ function move(e){
   if(mode!=='play'||e.isPrimary===false)return
   const rect=canvas.getBoundingClientRect()
   if(!rect.width||!rect.height)return
-  useMouse(e.pointerType==='mouse')
+  useMouse(!game.fly&&e.pointerType==='mouse')
   const samples=e.getCoalescedEvents?.()
   for(const sample of samples?.length?samples:[e]){
     game.point((sample.clientX-rect.left)*game.w/rect.width,
@@ -383,6 +475,11 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='KeyP'){pause();return}
   if(e.code==='KeyM')toggleSound()
   if(e.code==='Space')mute()
+  if(game.fly){
+    if(e.code==='ArrowLeft'||e.code==='KeyA')game.steer(game.lane-1)
+    if(e.code==='ArrowRight'||e.code==='KeyD')game.steer(game.lane+1)
+    return
+  }
   keys.add(e.code)
   if(e.code.startsWith('Arrow')||/^Key[WASD]$/.test(e.code))useMouse(false)
 })

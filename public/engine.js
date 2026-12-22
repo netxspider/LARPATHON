@@ -92,6 +92,7 @@ const Panic = (() => {
         dy+=s.dy*weight
       }
       const target={x:limit(p.x+dx/total,24,w-24),y:limit(p.y+dy/total,24,h-24),learned:true}
+      target.savedMatches=nearest.filter(s=>s.fromSave).length
       this.pending.push({due:t+forecastDelay,forecast:target,from:{x:p.x,y:p.y}})
       return target
     }
@@ -242,7 +243,7 @@ const Panic = (() => {
       if (this.pages===this.rules.goal) {
         this.score += Math.ceil(this.remaining)*20 + this.lives*100
         this.result = 'sent'
-      } else if (this.pages%5===0) {
+      } else if (!this.level && this.pages%5===0) {
         this.wave++
         this.pattern=0
         if(Number.isFinite(this.nextPing))this.nextPing=Math.min(this.nextPing,this.time+.35)
@@ -316,7 +317,7 @@ const Panic = (() => {
       if (this.result) return
       const dx=input.x||0,dy=input.y||0
       if (dx||dy) {
-        const move=dt*355/Math.hypot(dx,dy)
+        const move=dt*(this.keySpeed||355)/Math.hypot(dx,dy)
         p.x=limit(p.x+dx*move,15,this.w-15)
         p.y=limit(p.y+dy*move,15,this.h-15)
       }

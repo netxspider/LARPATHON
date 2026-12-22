@@ -3,7 +3,7 @@
 const Campaign = ((P)=>{
   const levels=[
     {name:'First draft',clock:'11:00',kind:'draft',goal:5,seconds:35,par:12,
-      task:'Grab five gold pages before the chat wakes up.',
+      task:'Send before midnight! Start with five gold pages.',
       tip:'Move onto the gold pages. Pink dotted lines warn you where a notification will go.',
       done:'Draft saved. Your notes are on the other side of town.'},
     {name:'Paper flight',clock:'11:12',kind:'flight',goal:6,seconds:32,par:15,
@@ -52,9 +52,9 @@ const Campaign = ((P)=>{
     row.stars|=stars
     row.score=Math.max(row.score,g.score)
     row.time=Math.min(row.time||Infinity,g.time)
-    if(!l.fly){
+    if(!l.fly&&!g.boss){
       // Save normalized observations, never raw pointer events or a wall clock.
-      const learned=g.brain.samples.slice(g.imported).map(s=>
+      const learned=g.brain.samples.filter(s=>!s.fromSave).map(s=>
         [...s.features,s.dx/g.w,s.dy/g.h].map(v=>Math.round(v*1000)/1000))
       data.memory=data.memory.concat(learned).slice(-100)
     }
@@ -65,10 +65,11 @@ const Campaign = ((P)=>{
       super(w,h,rng)
       this.rules=this.level=l
       this.deadline=l.seconds
+      // A short landscape viewport creates a much wider board.
+      this.keySpeed=P.limit(Math.max(w,h)*.39,355,540)
       this.energy=l.index===0?70:40
       this.nextPing=l.index===0?1.35:.65
       this.boss=l.kind==='boss'
-      this.wave=l.kind==='chat'?2:1
       this.focus=l.kind==='focus'
       if(this.focus){this.files.length=1;this.pageDelay=.32}
       if(this.boss){
@@ -77,7 +78,7 @@ const Campaign = ((P)=>{
         this.spawnFile()
       }
       if(l.kind!=='draft'){
-        this.brain.samples=memory.map(a=>({features:a.slice(0,6),dx:a[6]*w,dy:a[7]*h}))
+        this.brain.samples=memory.map(a=>({fromSave:true,features:a.slice(0,6),dx:a[6]*w,dy:a[7]*h}))
       }
       this.imported=this.brain.samples.length
     }
@@ -109,6 +110,7 @@ const Campaign = ((P)=>{
         if(this.pages>=5&&n%4===1)this.groupChat()
         else {
           const target=this.aim(), core=this.core
+          this.savedMatches=target.savedMatches||0
           const distance=Math.hypot(target.x-core.x,target.y-core.y)
           const angle=Math.atan2(target.y-core.y,target.x-core.x)
           const spread=this.pages>=10?[-.33,0,.33]:[0]
@@ -124,7 +126,7 @@ const Campaign = ((P)=>{
         this.nextPing=this.time+(this.pages<5?1.25:this.pages<10?1.05:.94)
       }else if(this.level.kind==='chat'&&n%3===0){
         this.groupChat()
-        this.nextPing=this.time+1.8
+        this.nextPing=this.time+2.05
       }else{
         this.launch()
         const ping=this.pings.at(-1)
@@ -132,7 +134,7 @@ const Campaign = ((P)=>{
         ping.vx*=easy?.62:.88
         ping.vy*=easy?.62:.88
         ping.warn=easy?.9:.68
-        this.nextPing=this.time+(easy?2.1:this.focus?1.48:1.22)
+        this.nextPing=this.time+(easy?2.1:this.focus?1.25:1.38)
       }
     }
     collect(f){
@@ -179,8 +181,10 @@ const Campaign = ((P)=>{
     }
     steer(lane){
       if(this.result)return
-      this.lane=P.limit(Math.round(lane),-1,1)
-      this.bank=(this.player.x-this.w/2)/this.laneWidth-this.lane
+      const next=P.limit(Math.round(lane),-1,1)||0
+      if(next===this.lane)return
+      this.bank=this.lane-next
+      this.lane=next
       this.player.x=this.w/2+this.lane*this.laneWidth
     }
     point(x){this.steer((x-this.w/2)/this.laneWidth)}

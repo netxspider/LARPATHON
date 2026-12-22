@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#150f2b">
-  <meta name="description" content="Fifteen pages. Forty-five seconds. Dodge notifications that learn your moves in this midnight arcade game.">
+  <meta name="description" content="One hour to midnight. Fly through a neon city, dodge an AI that learns your moves, and submit your assignment across six levels.">
   <title>Ping Panic! • Midnight Arcade</title>
   <link rel="icon" href="bell.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="art.js"></script>
   <script defer src="engine.js"></script>
+  <script defer src="campaign.js"></script>
+  <script defer src="skyway.js"></script>
   <script defer src="render.js"></script>
   <script defer src="game.js"></script>
 </head>
@@ -30,9 +32,17 @@
       <button data-mode="daily" aria-pressed="false">Daily</button>
       <button data-mode="overtime" aria-pressed="false">Overtime</button>
     </div>
+    <div id="campaign" hidden>
+      <div class="chapter"><span id="when"></span><span id="progress"></span><span id="total"></span></div>
+      <div id="route" role="group" aria-label="Classic levels"></div>
+      <div aria-live="polite">
+        <div class="levelTitle"><strong id="levelName"></strong><small id="levelBest"></small></div>
+        <p id="task"></p>
+      </div>
+    </div>
     <p id="mission" aria-live="polite"></p>
     <div class="actions">
-      <button class="primary" id="start"><span data-icon="play"></span>Start game</button>
+      <button class="primary" id="start"><span data-icon="play"></span><span id="startLabel">Start game</span></button>
       <button id="how"><span data-icon="question"></span>How to play</button>
     </div>
     <div class="record"><span data-icon="cup"></span> Best score <b id="record">0</b><span id="stars" aria-label="Medals"></span></div>
@@ -46,6 +56,7 @@
       <button id="pause" class="icon" aria-label="Pause" title="Pause (Esc)" data-icon="pause"></button>
     </div>
     <div id="arena"><canvas aria-label="Move with arrows, WASD or pointer. Collect gold pages and avoid alerts."></canvas>
+      <div id="meter" hidden><i></i></div>
       <div id="hint">Move to collect the gold pages</div>
     </div>
     <div id="bar">
