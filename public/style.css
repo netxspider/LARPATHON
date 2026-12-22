@@ -220,7 +220,8 @@ canvas.mouse{cursor:url(cursor.svg) 12 17,crosshair}
 #menu.classic .actions{width:var(--rail);gap:12px}
 #menu.classic .actions button{flex:1;padding:0 6px}
 #meter{position:absolute;inset:0 0 auto;height:5px;pointer-events:none}
-#meter i{display:block;background:var(--mint);height:100%;transition:width .18s}
+#meter i{display:block;background:var(--mint);height:100%}
+#meter i:not([data-pages="0"]){transition:width .18s}
 .flight #hint{top:6%;bottom:auto}
 .flight canvas{cursor:ew-resize}
 .next{border-left:3px solid var(--mint);padding:10px 14px;background:#140f2caa;margin-top:14px;font-size:15px;line-height:1.4;color:#e4dbf4}

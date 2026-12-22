@@ -3,8 +3,8 @@
 const Campaign = ((P)=>{
   const levels=[
     {name:'First draft',clock:'11:00',kind:'draft',goal:5,seconds:35,par:12,
-      task:'Send before midnight! Start with five gold pages.',
-      tip:'Move onto the gold pages. Pink dotted lines warn you where a notification will go.',
+      task:'Beat midnight. Your moves train the final boss.',
+      tip:'Move onto five gold pages to start your assignment. Pink dotted lines warn you where notifications will go.',
       done:'Draft saved. Your notes are on the other side of town.'},
     {name:'Paper flight',clock:'11:12',kind:'flight',goal:6,seconds:32,par:15,
       task:'Fly through gold pages. Steer clear of red alerts.',
