@@ -213,3 +213,26 @@ test('prediction report saves actual positions independently of later movement',
   run(g,10,{x:-1})
   assert.equal(item.actual.x,x)
 })
+test('a Daily race link contains only date and page splits and expires the next day',()=>{
+  const {raceHash,readRace}=require('../public/engine.js')
+  const times=[20,121,225,3000],day='2026-12-22'
+  const hash=raceHash(day,times)
+  assert.deepEqual(readRace(hash,day),times)
+  assert.equal(readRace(hash,'2026-12-23'),null)
+  for(const value of ['zzz','4.2','1..2','1.q#','',Array(16).fill('1').join('.')]){
+    assert.equal(readRace('#daily/'+day+'/'+value,day),null)
+  }
+})
+test('Daily ghost uses normalized positions and ranks pages before speed',()=>{
+  const {ghostPosition,betterRun}=require('../public/engine.js')
+  const g=new Game(960,540,Math.random,'daily')
+  g.point(720,135)
+  run(g,5)
+  assert.deepEqual(ghostPosition(g.track,.025),{x:.625,y:.375})
+  assert.equal(ghostPosition(g.track,1),null)
+  assert.ok(betterRun([20,80],[20,120]))
+  assert.ok(betterRun([30,120],[20]))
+  assert.equal(betterRun([15],[20,90]),false)
+  assert.equal(betterRun([],[1]),false)
+  assert.equal(new Game(960,540).track,null)
+})

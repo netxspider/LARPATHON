@@ -29,6 +29,19 @@ function showRecord(){
   $('#stars').title=goals[choice].join(' • ')
   $('#stars').setAttribute('aria-label',goals[choice].map((goal,i)=>goal+(earned&(1<<i)?' earned':' unearned')).join(', '))
 }
+let ghost=null
+function localGhost(day){
+  try{
+    const run=JSON.parse(get('panic.ghost'))
+    if(run?.day===day && Panic.validSplits(run.times) &&
+      Array.isArray(run.track)&&run.track.length<=602&&run.track.every(pair=>
+        Array.isArray(pair)&&pair.length===2&&pair.every(v=>Number.isFinite(v)&&v>=0&&v<=1)))return run
+  } catch{}
+  return null
+}
+function friendTimes(){
+  return Panic.readRace(window.location?.hash,Panic.dayKey())
+}
 function selectMode(name){
   const key=name==='classic'?'panic.best':'panic.'+name+(name==='daily'?'.'+Panic.dayKey():'')
   choice=name
@@ -38,12 +51,15 @@ function selectMode(name){
     earned=Number(get(key+'.stars'))||0
   }
   for(const btn of modes)btn.setAttribute('aria-pressed',String(btn.dataset.mode===choice))
-  $('#mission').innerHTML=missions[choice]
+  const daily=name==='daily'
+  if(daily&&ghost?.day!==Panic.dayKey())ghost=localGhost(Panic.dayKey())
+  $('#mission').innerHTML=daily&&friendTimes()?'Race a friend’s page times.<br>One heart. 15 pages. 30 seconds.':
+    daily&&ghost?'Race your best run. Follow the purple ghost.<br>One heart. 15 pages. 30 seconds.':missions[choice]
   showRecord()
 }
 for(const btn of modes)btn.onclick=()=>selectMode(btn.dataset.mode)
 function readMode(){
-  const hash=window.location?.hash?.slice(1)
+  const hash=window.location?.hash?.slice(1).split('/')[0]
   selectMode(modes.some(btn=>btn.dataset.mode===hash)?hash:'classic')
 }
 readMode()
@@ -134,7 +150,8 @@ function how(){
     '<div class="tip">'+icon('page')+'<div><strong>'+missions[choice]+'</strong> Move with the mouse, arrows or WASD. On mobile, drag. Collect pages as they turn gold.</div></div>'+
     '<div class="tip">'+icon('heart')+'<div><strong>Dodge the pings.</strong> Pink lines show the AI’s aim. Every five pages, watch for a new pattern. Slip through the green gap in group chats.</div></div>'+
     '<div class="tip">'+icon('moon')+'<div><strong>Do Not Disturb.</strong> Pages and close calls charge it. Tap it or press Space when full. '+extra+'</div></div>'+
-    '<p>Chain pages within 2.4 seconds for up to 5× points.</p>'+medals(earned), 'Start game',start)
+    '<p>Chain pages within 2.4 seconds for up to 5× points.</p>'+
+    (choice==='daily'?'<p>Your ghost stays on this device. Share page times to race friends until midnight IST. Most pages wins, then fastest last page.</p>':'')+medals(earned), 'Start game',start)
 }
 function pause(){
   if(mode!=='play')return
@@ -163,6 +180,10 @@ function start(){
   const base=aspect<1?455:545
   selectMode(choice)
   game=new Panic.Game(base*Math.max(1,aspect),base*Math.max(1,1/aspect),Math.random,choice)
+  const friend=choice==='daily'&&friendTimes()
+  stage.ghost=choice==='daily'&&!friend&&ghost?ghost.track:null
+  game.rival=choice==='daily'?(friend||ghost?.times):null
+  game.rivalName=friend?'Friend':'Ghost'
   stage.reset()
   clock=0
   $('#hint').textContent=coarse?'Drag to collect the gold pages':'Mouse or arrows • Collect gold pages'
@@ -195,7 +216,8 @@ async function copyChallenge(){
   const g=game,btn=$('#share')
   const label=g.mode==='daily'?'Daily '+g.day:g.rules.name
   const url=window.location?.protocol==='https:'?window.location.origin+window.location.pathname:'https://ping-panic.netlify.app/'
-  const message='Ping Panic! '+label+' • '+g.pages+' pages • '+score(g.score)+' points • '+g.time.toFixed(1)+'s. Can you beat me? '+url+'#'+g.mode
+  const hash=g.mode==='daily'?Panic.raceHash(g.day,g.splits):'#'+g.mode
+  const message='Ping Panic! '+label+' • '+g.pages+' pages • '+score(g.score)+' points • '+g.time.toFixed(1)+'s. Can you beat me? '+url+hash
   try {
     await navigator.clipboard.writeText(message)
     if(g===game)btn.textContent='Challenge copied!'
@@ -210,6 +232,23 @@ $('#share').onclick=copyChallenge
 function finish(){
   const g=game, won=g.result==='sent', record=g.score>best, endless=choice==='overtime'
   const previous=best
+  const daily=choice==='daily'
+  const faster=daily&&Panic.betterRun(g.splits,ghost?.times)
+  if(faster){
+    const track=g.track.slice()
+    track.push([g.player.x/g.w,g.player.y/g.h])
+    ghost={day:g.day,times:g.splits.slice(),track}
+    save('panic.ghost',JSON.stringify(ghost))
+  }
+  let race=''
+  if(g.rival){
+    const tied=g.splits.length===g.rival.length&&g.splits.at(-1)===g.rival.at(-1)
+    const result=tied?'Tied':Panic.betterRun(g.splits,g.rival)?'Beat':'Behind'
+    const rivalTime=(g.rival.at(-1)/100).toFixed(2)
+    const you=g.splits.length?(g.splits.at(-1)/100).toFixed(2)+'s':'—'
+    race=result+' '+g.rivalName.toLowerCase()+' · '+g.rival.length+' pages in '+rivalTime+'s vs. your '+g.pages+' in '+you
+  }else if(faster)race='Ghost saved · Race your best route on retry'
+
   const badges=endless?[15,30,50].map(n=>g.pages>=n):
     [won,won&&g.time<=(choice==='daily'?12:15),won&&(choice==='daily'?!g.clears:g.lives===3)]
   const mask=badges.reduce((sum,flag,i)=>sum+(flag?1<<i:0),0)
@@ -227,12 +266,13 @@ function finish(){
     next?'Next star · '+next:'All three stars earned. Try a new mode or challenge a friend.'
   const title=won?'Assignment sent!':endless?'Shift over!':g.result==='hit'?'Lost focus!':'Missed midnight!'
   const tag=record?'NEW BEST'+(previous?' +'+score(g.score-previous):''):unlocked?'NEW STAR':won?'BEAT THE CLOCK':'TRY AGAIN'
-  $('#share').textContent='Copy challenge'
+  $('#share').textContent=daily&&g.pages?'Copy race link with page times':'Copy challenge'
   modal('result',g.rules.name.toUpperCase()+' / '+tag,title,
     '<div class="summary">'+stat('Score',score(g.score))+stat('Pages',g.pages+(endless?'':'/15'))+
     stat('Time',g.time.toFixed(1)+'s')+stat('Combo','×'+g.bestChain)+'</div>'+
     '<div class="totals">'+g.silenced+' silenced · '+g.grazes+' close calls · Wave '+g.wave+'</div>'+
-    medals(mask)+replay(g)+'<p class="coach">'+tip+'</p>', 'Play again',start)
+    medals(mask)+replay(g)+'<p class="coach">'+(race||tip)+'</p>',
+    daily&&ghost?(friendTimes()?'Race again':'Race ghost'):'Play again',start)
   notes(won||endless&&record?[523,659,784,1047,1319]:[330,247,196,147])
 }
 function update(){
@@ -241,7 +281,11 @@ function update(){
   text('#points',score(g.score))
   text('#timer','0:'+String(Math.ceil(g.remaining)).padStart(2,'0'))
   text('#count',g.pages+(choice==='overtime'?'':'/'+Panic.goal))
-  text('#round',g.rules.name+' / '+g.wave)
+  if(g.rival){
+    const pace=g.rival.filter(t=>t<=Math.round(g.time*100)).length
+    const delta=g.pages-pace
+    text('#round',g.rivalName+' '+pace+' · '+(delta>0?'+'+delta:delta===0?'TIE':delta))
+  }else text('#round',g.rules.name+' / '+g.wave)
   text('#pattern',g.waveName)
   $('#timer').classList.toggle('urgent',g.remaining<=5)
   const hearts=$('#hearts')

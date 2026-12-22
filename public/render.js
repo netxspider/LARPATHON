@@ -121,6 +121,24 @@ class Stage {
       this.text('×'+g.chain+' COMBO',w/2,35,23,color)
       this.box(w/2-54,44,108*(g.streakUntil-t)/2.4,3,1,color)
     }
+    const ghost=Panic.ghostPosition(this.ghost,t)
+    if(ghost){
+      const x=ghost.x*w,y=ghost.y*h
+      c.save()
+      c.globalAlpha=.65
+      this.glow(x,y,34,'#b690ffb0')
+      c.beginPath()
+      c.arc(x,y,17,0,Math.PI*2)
+      c.strokeStyle='#d8b3ff'
+      c.lineWidth=2
+      c.setLineDash([4,3])
+      c.stroke()
+      c.fillStyle='#d8b3ff'
+      c.fillRect(x-6,y-3,4,6)
+      c.fillRect(x+2,y-3,4,6)
+      if(t<2)this.text('GHOST',Panic.limit(x,35,w-35),Math.min(h-6,y+33),12,'#d8b3ff')
+      c.restore()
+    }
     for(const f of g.files) {
       const y=f.y+(this.reduced?0:3*Math.sin(t*5+f.x))
       if(f.ready>t){

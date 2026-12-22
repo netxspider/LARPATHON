@@ -16,6 +16,12 @@ An arcade game about the document you meant to finish before you opened the grou
 
 Move onto gold pages to collect them. A ring shows how soon a new page will turn gold. Every five pages the next wave begins. Find the green gap in a group chat or dodge autoplay alerts that approach the same target from opposite edges. Use **How to play** to see the three stars available in each mode. **Copy challenge** copies your result and a mode link. Daily links always open the current day’s route.
 
+### Race your ghost
+
+Play Daily and collect at least one page. On retry, the purple ghost replays your best local run. The winner takes more pages, with time to the last page as the tiebreaker. The counter below the board shows your opponent’s page count and how far ahead or behind you are.
+
+**Copy race link with page times** packs your page times into a URL fragment. A friend who opens it before midnight IST can race your pace on the same route. After midnight the link opens the new Daily without the expired rival. These are friendly challenges, with no server-side verification.
+
 | Action | Controls |
 | --- | --- |
 | Move | Mouse, arrows, WASD or drag on the board |
@@ -41,7 +47,7 @@ Plain JavaScript runs a fixed 120 Hz simulation. Canvas 2D draws sprites, warnin
 
 The opponent trains a **weighted five-nearest-neighbors regression model** in the browser during each run. Roughly every 140 milliseconds it records normalized cursor position, velocity and the offset to the nearest page. After 1.1 seconds it pairs that observation with the actual displacement. Once it has five examples, each aimed attack uses the five most similar states among the last 180 examples to forecast a target. Closer matches have more weight. An alert follows a straight line after its warning, so a last-second turn can fool it.
 
-The recap plots the last completed forecast. The dashed pink line ends at the predicted location and the mint line ends at the actual location. The “Fooled AI” counter counts forecasts that missed by at least 90 game units at the 1.1-second mark. This measures prediction error independently of when an alert crosses the target. Each retry clears the training data. Only per-mode best scores, stars and sound preference persist in local storage. The notifications are fictional and the game never reads or silences your phone.
+The recap plots the last completed forecast. The dashed pink line ends at the predicted location and the mint line ends at the actual location. The “Fooled AI” counter counts forecasts that missed by at least 90 game units at the 1.1-second mark. This measures prediction error independently of when an alert crosses the target. Each retry clears the training data. The device stores best scores, stars, sound preference and one Daily ghost in local storage. The ghost records only in-game coordinates at 20 Hz, stays on this device and is replaced by the next personal best. Race links exclude cursor coordinates. The notifications are fictional and the game never reads or silences your phone.
 
 The mouse uses a native pixel-art cursor. Pointer samples move the player immediately, checking collisions along the path in increments of at most eight game units. The AI smooths its estimate of velocity separately. Keyboard movement stays speed-limited.
 

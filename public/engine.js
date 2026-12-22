@@ -16,6 +16,31 @@ const Panic = (() => {
   function seeded(seed) {
     return ()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
   }
+  // A challenge encodes only the time of each page in hundredths of a
+  // second. Position samples are reserved for the local ghost.
+  const validSplits=times=>Array.isArray(times)&&times.length>0&&times.length<=goal&&
+    times.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=3000&&(!i||n>times[i-1]))
+  function raceHash(day,times) {
+    return validSplits(times)?'#daily/'+day+'/'+times.map(n=>n.toString(36)).join('.'):'#daily'
+  }
+  function readRace(hash,day) {
+    if(typeof hash!=='string'||hash.length>90)return null
+    const [name,date,encoded,extra]=hash.split('/')
+    if(name!=='#daily'||day!==date||extra!==undefined||!encoded||
+        !/^[a-z0-9]{1,3}(\.[a-z0-9]{1,3}){0,14}$/.test(encoded))return null
+    const times=encoded.split('.').map(t=>parseInt(t,36))
+    return validSplits(times)?times:null
+  }
+  function betterRun(times,best) {
+    return validSplits(times)&&(!validSplits(best)||times.length>best.length||
+      (times.length===best.length&&times.at(-1)<best.at(-1)))
+  }
+  function ghostPosition(track,time) {
+    const frame=time*20,i=Math.floor(frame)
+    if(i<0||!track||i>=track.length)return null
+    const a=track[i],b=track[i+1]||a
+    return {x:a[0]+(b[0]-a[0])*(frame-i),y:a[1]+(b[1]-a[1])*(frame-i)}
+  }
   const messages = [
     ['Chat', '99+ unread'], ['Reels', 'Just one more'], ['Squad', 'Ranked?'],
     ['Sale', 'Ends in 1 min'], ['Chat', 'Broooo'], ['Reels', 'Cat video!'],
@@ -79,6 +104,8 @@ const Panic = (() => {
       this.mode=mode
       this.rules=modes[mode]
       this.day=day
+      this.splits=[]
+      this.track=mode==='daily'?[[.5,.5]]:null
       const seed=Number(day.replaceAll('-',''))
       this.random=mode==='daily'?seeded(seed):random
       this.pageDelay=mode==='daily' ? .55 : .86
@@ -204,6 +231,7 @@ const Panic = (() => {
 
     collect(file) {
       this.pages++
+      if(this.track)this.splits.push(Math.round(this.time*100))
       this.chain = this.time < this.streakUntil ? Math.min(5,this.chain+1) : 1
       this.bestChain = Math.max(this.bestChain,this.chain)
       this.streakUntil = this.time+2.4
@@ -300,6 +328,9 @@ const Panic = (() => {
       p.vy+=((p.y-m.y)/dt-p.vy)*blend
       m.x=p.x
       m.y=p.y
+      if(this.track && this.time*20>=this.track.length){
+        this.track.push([Math.round(p.x/this.w*1000)/1000,Math.round(p.y/this.h*1000)/1000])
+      }
       this.brain.observe(this.time,p,this.w,this.h,this.files)
       this.pickUp()
       if (this.result) return
@@ -317,6 +348,7 @@ const Panic = (() => {
       }
     }
   }
-  return {Game,Predictor,goal,duration,limit,modes,dayKey,seeded,forecastDelay}
+  return {Game,Predictor,goal,duration,limit,modes,dayKey,seeded,forecastDelay,
+    raceHash,readRace,betterRun,ghostPosition,validSplits}
 })()
 if (typeof module!=='undefined') module.exports=Panic
