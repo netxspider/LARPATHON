@@ -10,13 +10,13 @@ An arcade game about the document you meant to finish before you opened the grou
 
 | Mode | Goal | Twist |
 | --- | --- | --- |
-| Classic | Submit before midnight across 15 levels | Explore three worlds and defeat a boss every fifth level. |
+| Classic | Submit before midnight across 50 levels | Explore ten worlds and defeat a boss every fifth level. |
 | Daily | Collect 15 pages in 30 seconds | One heart. Everyone gets the same sequence of page locations until midnight in India. |
 | Overtime | Keep going for as long as possible | Each page adds one second, up to 18 seconds on the clock. |
 
 ### Classic campaign
 
-Select **Classic → Play** to open the [level map](https://ping-panic.netlify.app/#map). Follow the route from Sunset District through Moonlit Pines to Starfall Summit. Inspect a stop to see its goal, time limit and speed star target. Clear a level to unlock the next. Each level has three stars for finishing, beating the time target and keeping all three hearts. Replays let you earn missing stars. Your browser remembers unlocks, best scores and fastest times.
+Select **Classic → Play** to open the [level map](https://ping-panic.netlify.app/#map). Start in the bottom left and scroll upward through ten worlds to Midnight Citadel. The path is randomized once and saved on this device. Use the world selector to explore the route or **My level** to return to the next challenge. Progress from the 15-level campaign carries over. Inspect a stop to see its goal, time limit and speed star target. Clear a level to unlock the next. Each level has three stars for finishing, beating the time target and keeping all three hearts. Replays let you earn missing stars. Your browser remembers unlocks, best scores and fastest times.
 
 | Level | Goal | New mechanic |
 | --- | --- | --- |
@@ -35,6 +35,41 @@ Select **Classic → Play** to open the [level map](https://ping-panic.netlify.a
 | 13 · Still point | 8 pages in 36s | Fill each focus ring between blasts. Use Do Not Disturb to make space. |
 | 14 · Final edits | 12 pages in 42s | Chase numbered pages in order while they drift through chat walls. |
 | 15 · **The Feed** | 15 pages in 45s | Break 15 shields. Dodge the Feed’s predictions, trail blasts and triple shots. |
+| 16 · Reflections | 11 pages in 38s | Catch pages as they circle their starting points. |
+| 17 · Double vision | 10 pages in 38s | Collect numbers in order. Two alerts share a target, so turn away from it. |
+| 18 · Return address | 6 pages in 43s | Link gold to mint before the timer runs out. Stay clear of the red echoes. |
+| 19 · Cut and paste | 12 pages in 40s | Chase loose pages through the gaps in chat walls. |
+| 20 · **The Splitter** | 13 pages in 43s | Two copies attack for four seconds. Watch their dotted lines and change direction. |
+| 21 · Cold snap | 11 pages in 39s | Step out of the striped frost lanes before they flash. |
+| 22 · Thin ice | 8 pages in 38s | Follow a moving page for half a second to fill the ring. |
+| 23 · Clock repair | 12 pages in 17s | Grab blue pages for four extra seconds. Sidestep delayed blasts. |
+| 24 · Whiteout | 11 pages in 40s | Take numbered pages between frost lanes. A charged moon clears the ice. |
+| 25 · **Timekeeper** | 14 pages in 44s | Time stops for two seconds. Plan your exit, then leave the traps when the clock restarts. |
+| 26 · Sparks | 12 pages in 37s | Dodge the fan of sparks. Mint lightning pages give extra DND charge. |
+| 27 · Pressure plate | 9 pages in 38s | Fill each focus ring between red stripes. Wait outside until a stripe fades. |
+| 28 · Hot wire | 7 pages in 44s | Link each drifting gold page to its moving mint partner in three seconds. |
+| 29 · Rolling blackouts | 12 pages in 41s | Follow circling pages through alternating horizontal and vertical chat walls. |
+| 30 · **The Furnace** | 15 pages in 45s | The Furnace stamps rows and columns of fire. Escape the glowing cross before ignition. |
+| 31 · Riptide | 13 pages in 39s | Cross the rings of bubbles through the spaces between them. |
+| 32 · Current affairs | 13 pages in 40s | Collect orbiting pages. Keep moving away from the last blast marker. |
+| 33 · Depth charge | 13 pages in 19s | Catch moving blue pages before the clock runs down. Dodge paired pings. |
+| 34 · Below deck | 12 pages in 43s | Follow the numbers and slip out between the bubble traps. |
+| 35 · **Maelstrom** | 15 pages in 46s | Leave the eye of the whirlpool before the rings collapse onto your old position. |
+| 36 · Pollination | 7 pages in 45s | Link gold to mint between fans of incoming alerts. |
+| 37 · Wind chimes | 13 pages in 41s | Catch lightning pages to charge a way through the sweeping chat walls. |
+| 38 · Nest watch | 10 pages in 40s | Finish your focus ring in the spaces between bubble traps. |
+| 39 · Petal storm | 12 pages in 45s | Chase numbers around their orbits. Let the swarm pass before crossing. |
+| 40 · **Queen Byte** | 16 pages in 47s | The queen fires alternating fans of stingers. Move between the dotted lines. |
+| 41 · Short circuit | 14 pages in 40s | Weave between electric lanes while chasing moving pages. |
+| 42 · Power surge | 13 pages in 21s | Follow the numbers. Every third page restores four seconds. |
+| 43 · Switchboard | 8 pages in 48s | Connect gold and mint across chat walls. Silence the wall before starting a link. |
+| 44 · Live wire | 10 pages in 43s | Hold on circling pages. Move away before your shadow explodes. |
+| 45 · **Glitch** | 16 pages in 48s | Glitch swaps sides, fires a burst and triggers a laser lane. Watch the new launch point. |
+| 46 · No signal | 14 pages in 46s | Chase numbers in the moving stack. Step out of the warning stripes. |
+| 47 · Last transmission | 8 pages in 50s | Link orbiting pairs without doubling back over your trail. |
+| 48 · Do not disturb | 11 pages in 46s | Stay on lightning pages to charge silence. Use it to finish a ring in the path of a wall. |
+| 49 · One minute left | 15 pages in 47s | The pattern rotates through walls, blasts, laser lanes and crossfire. |
+| 50 · **The Deadline** | 18 pages in 52s | Survive the copies, escape the time traps and dodge the last barrage to send your assignment. |
 
 ### Controls and challenges
 
@@ -57,13 +92,17 @@ Before the AI has enough examples, pings aim at your current position. Watch the
 
 ## Two sentences for Devpost
 
-When I sit down to finish an assignment, one group chat alert can pull me away long enough to miss my deadline. In Ping Panic, I dodge chat walls, hold my focus on each page and face three bosses that learn how I move, timing bursts of Do Not Disturb to submit before midnight.
+When I sit down to finish an assignment, one group chat alert can pull me away long enough to miss my deadline. In Ping Panic, I dodge chat walls, hold my focus on each page and face ten bosses that learn how I move, timing bursts of Do Not Disturb to submit before midnight.
 
 ## How it works
 
 A page is worth 100 points. Pick up the next one within 2.4 seconds to raise the multiplier, up to 5×. A hit breaks the streak. Finishing adds 20 points per remaining second rounded up and 100 per remaining heart.
 
-Do Not Disturb starts at 70% in First draft and 40% elsewhere. Each page adds 15 percentage points outside quiet time. A near miss earns 50 points and adds 25 percentage points. Spend a full meter to clear every pending alert for 30 points each and prevent new ones for three seconds (1.6 in Overtime). Wait for a crowd to score more, or clear early to protect a streak.
+Do Not Disturb normally starts at 70% in First draft and 40% elsewhere. After two consecutive losses on the same level in a session, it starts full, attacks slow down and gaps between them widen. Four losses extend those gaps again. Clearing that level resets its retry help. Each page adds 15 percentage points outside quiet time. A near miss earns 50 points and adds 25 percentage points. Spend a full meter to clear every pending alert for 30 points each and prevent new ones for three seconds (1.6 in Overtime). Wait for a crowd to score more, or clear early to protect a streak.
+
+### Boss timing
+
+The Splitter creates two copies for four seconds. Each fires at a recent cursor position, while the original aims at a prediction. Timekeeper pauses the simulation for two seconds, including player movement, pickups, projectiles, the countdown and quiet time. Traps appear during the pause and a mint circle marks a safe spot. There are 1.3 seconds after release before the first ice trap fires. The final boss combines these powers with a closing barrage.
 
 ### Technical summary
 
@@ -79,7 +118,7 @@ The mouse uses a native pixel-art cursor. Pointer samples move the player immedi
 
 ## Run and test
 
-To serve the game locally, run `python3 -m http.server 8080 --directory public` and open [localhost:8080](http://localhost:8080). Run `node --test` with a current Node.js version. The tests cover player movement, scoring, damage, the deadline, near misses, quiet windows, warning geometry and learning from opposite movement histories. They also cover fast swipes, the daily reset, Overtime, wave patterns and the prediction recap. Campaign tests play through all 15 levels, check saved progress and older save migration, verify the bosses and exercise drifting pages, hazards, relays and timed pickups.
+To serve the game locally, run `python3 -m http.server 8080 --directory public` and open [localhost:8080](http://localhost:8080). Run `node --test` with a current Node.js version. The tests cover player movement, scoring, damage, the deadline, near misses, quiet windows, warning geometry and learning from opposite movement histories. They also cover fast swipes, the daily reset, Overtime, wave patterns and the prediction recap. Campaign tests play through all 50 levels, check saved progress and older save migration, check the upward routes across 150 seeds and verify all 150 stars are attainable with replays. They also exercise time lock, duplicate expiry, trap warnings, assisted retries and other boss powers.
 
 For Netlify, use the repository root and the committed `netlify.toml`. The publish directory is `public` and the build command is empty. For a manual release, upload just the contents of `public` to the target site.
 
