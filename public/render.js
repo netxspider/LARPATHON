@@ -149,7 +149,36 @@ class Stage {
       if(t<2)this.text('GHOST',Panic.limit(x,35,w-35),Math.min(h-6,y+33),12,'#d8b3ff')
       c.restore()
     }
+    if(g.frozen){
+      c.fillStyle='#2a8db458'
+      c.fillRect(0,0,w,h)
+    }
+    for(const line of g.stripes||[]){
+      const vertical=line.axis==='x',dim=vertical?h:w
+      const dt=line.at-t
+      c.save()
+      if(!vertical){c.translate(w,0);c.rotate(Math.PI/2)}
+      c.translate(line.pos,0)
+      c.fillStyle=dt>0?'#ff477139':'#ff446dcc'
+      c.fillRect(-line.r,0,2*line.r,dim)
+      c.strokeStyle='#ff8299'
+      c.lineWidth=2
+      c.strokeRect(-line.r,0,2*line.r,dim)
+      for(let j=0;j<dim;j+=42){
+        c.fillStyle='#ffa7b55c'
+        c.fillRect(-line.r,j,12,13)
+        c.fillRect(line.r-12,j,12,13)
+      }
+      if(dt>0){
+        c.fillStyle='#ff6189b0'
+        const r=line.r*Math.min(1,dt/1.18)
+        c.fillRect(-r,0,3,dim)
+        c.fillRect(r-3,0,3,dim)
+      }
+      c.restore()
+    }
     for(const b of g.blasts||[]){
+      if(b.delay>0)continue
       const dt=b.at-t
       c.beginPath()
       c.arc(b.x,b.y,b.r,0,Math.PI*2)
@@ -166,6 +195,15 @@ class Stage {
         this.text('!',b.x,b.y+7,20,'#ffd1db')
       }
     }
+    if(g.exit){
+      this.glow(g.exit.x,g.exit.y,57,'#62ffd583')
+      c.strokeStyle=mint
+      c.lineWidth=3
+      c.beginPath()
+      c.arc(g.exit.x,g.exit.y,35,0,Math.PI*2)
+      c.stroke()
+      this.text('EXIT',g.exit.x,g.exit.y+5,14,mint)
+    }
     if(g.relay&&g.files.length===2){
       const [a,b]=g.files
       c.setLineDash([6,7])
@@ -177,7 +215,16 @@ class Stage {
       c.stroke()
       c.setLineDash([])
     }
-    for(const f of g.files) {
+    // Draw inactive targets first so an overlap never hides a live page.
+    const files=g.ordered||g.relay&&!g.linkUntil?[...g.files].reverse():g.files
+    for(const f of files) {
+      if(f.orbit){
+        c.beginPath()
+        c.strokeStyle='#d7d2fd47'
+        c.lineWidth=1.5
+        c.arc(f.orbit.x,f.orbit.y,f.orbit.r,0,Math.PI*2)
+        c.stroke()
+      }
       const y=f.y+(this.reduced?0:3*Math.sin(t*5+f.x))
       const first=g.files[0]===f
       const linked=g.relay&&!first
@@ -210,10 +257,20 @@ class Stage {
         c.stroke()
         this.text('STAY',f.x,y>g.h-60?y-44:y+54,13,mint)
       }
-      const tint=f.bonus?'#62caff':linked?mint:gold
+      const tint=f.bonus?'#62caff':linked||f.battery?mint:gold
       this.glow(f.x,y,50,tint+'77')
       this.box(f.x-20,y-22,40,44,8,tint)
-      if(g.ordered||g.relay||f.bonus){
+      if(f.battery){
+        c.save()
+        c.translate(f.x,y)
+        c.fillStyle=ink
+        c.beginPath()
+        c.moveTo(5,-16);c.lineTo(-10,3);c.lineTo(-1,3)
+        c.lineTo(-5,16);c.lineTo(10,-3);c.lineTo(2,-3)
+        c.closePath()
+        c.fill()
+        c.restore()
+      }else if(g.ordered||g.relay||f.bonus){
         this.text(f.bonus?'+4s':g.ordered?String(f.number):linked?'B':'A',f.x,y+7,f.bonus?18:21,ink)
         if(linked)this.text((g.linkUntil-t).toFixed(1)+'s',f.x,y>g.h-65?y-32:y+43,16,mint)
       }else sprite(c,'file',f.x-19,y-21,3)
@@ -237,7 +294,7 @@ class Stage {
         c.fillRect(k.x-5,k.y-5,10,10)
       }
       c.globalAlpha=1
-      this.trail.push({x:p.x,y:p.y,t})
+      if(!g.frozen)this.trail.push({x:p.x,y:p.y,t})
     }
     this.glow(p.x,p.y,36,'#40ffdd80')
     if(g.safe>0||g.shield>0) {
@@ -247,9 +304,18 @@ class Stage {
       c.arc(p.x,p.y,26,0,Math.PI*2)
       c.stroke()
     }
-    if(!this.mouse) sprite(c,'cursor',p.x-12,p.y-17,2.6)
+    if(!this.mouse||g.frozen) sprite(c,'cursor',p.x-12,p.y-17,2.6)
     if(t<2.5 && !g.pages) this.text('YOU',p.x,Math.max(18,p.y-25),13,mint)
     this.effects(g)
+    if(g.frozen){
+      const y=p.y<h*.5?h-66:15
+      this.box(w*.5-159,y,318,50,10,'#0e1f42ee')
+      this.text('TIME FROZEN  ·  '+g.frozen.toFixed(1)+'s',w*.5,y+21,18,'#a2f5ff')
+      this.text('Move to mint when time restarts',w*.5,y+40,14,'#fff8e6')
+      c.strokeStyle='#9dfbff'
+      c.lineWidth=9
+      c.strokeRect(0,0,w,h)
+    }
     c.restore()
     if(g.shield>0 || g.safe>1.2){
       c.strokeStyle=g.shield?mint:pink

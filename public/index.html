@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#150f2b">
-  <meta name="description" content="One hour to midnight. Dodge notifications across three worlds and defeat the bosses that learn your moves.">
+  <meta name="description" content="One hour to midnight. Dodge notifications across ten worlds and defeat the bosses that learn your moves.">
   <title>Ping Panic! • Midnight Arcade</title>
   <link rel="icon" href="bell.svg">
   <link rel="stylesheet" href="style.css">
@@ -45,7 +45,14 @@
       <h2>Midnight Run</h2>
       <div class="mapStats"><span id="progress"></span><span id="total"></span></div>
     </div>
-    <div id="route" role="group" aria-label="Classic levels"></div>
+    <div class="travel">
+      <select id="regions" aria-label="Jump to world"></select>
+      <span>↑ Scroll up to explore</span>
+      <button id="locate">My level</button>
+    </div>
+    <div id="mapWindow" tabindex="0" role="region" aria-label="Scroll upward from level 1 to level 50">
+      <div id="route" role="group" aria-label="Classic levels"></div>
+    </div>
     <div id="brief">
       <div aria-live="polite">
         <div class="levelTitle"><strong id="levelName"></strong><small id="levelBest"></small></div>
