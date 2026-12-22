@@ -83,3 +83,36 @@ test('the live game trains from actual movement and grades forecasts',()=>{
   run(g,120)
   assert.ok(g.brain.predictions>=1)
 })
+test('score a forecast at its deadline even between training samples',()=>{
+  const {Predictor}=require('../public/engine.js')
+  const model=new Predictor()
+  const p={x:300,y:245,vx:0,vy:0}
+  const observe=t=>model.observe(t,p,960,540,[])
+  for(let i=0;i<=15;i++) observe(i/5)
+  assert.ok(model.predict(3.01,p,960,540,[]).learned)
+  for(let i=16;i<=22;i++) observe(i/5)
+  assert.equal(model.predictions,0)
+  observe(4.42)
+  assert.equal(model.correct,1)
+})
+test('warning markers sit on the incoming trajectory from all four sides',()=>{
+  for(const side of [0,.25,.5,.75]){
+    const g=new Game(960,540,()=>side)
+    g.launch()
+    const {x,y,warning,vx,vy}=g.pings[0]
+    assert.ok(Math.abs((warning.x-x)*vy-(warning.y-y)*vx)<1e-6)
+    assert.ok(Math.abs(Math.min(warning.x,warning.y,g.w-warning.x,g.h-warning.y)-12)<1e-6)
+  }
+})
+test('quiet time earns points without recharging itself',()=>{
+  const g=new Game(960,540)
+  for(let i=0;i<4;i++) g.collect(g.player)
+  assert.equal(g.mute(),true)
+  const score=g.score
+  g.collect(g.player)
+  assert.ok(g.score>score)
+  assert.equal(g.energy,0)
+  run(g,181)
+  g.collect(g.player)
+  assert.equal(g.energy,15)
+})

@@ -25,8 +25,6 @@ const Panic = (() => {
       return [p.x/w,p.y/h,p.vx/500,p.vy/500,(f.x-p.x)/w,(f.y-p.y)/h]
     }
     observe(t,p,w,h,files) {
-      if(t<this.next) return
-      this.next=t+.18
       while(this.pending.length && this.pending[0].due<=t) {
         const s=this.pending.shift()
         if(s.forecast) {
@@ -37,6 +35,8 @@ const Panic = (() => {
           if(this.samples.length>180) this.samples.shift()
         }
       }
+      if(t<this.next) return
+      this.next=t+.18
       this.pending.push({due:t+1.4,features:this.features(p,w,h,files),x:p.x,y:p.y})
     }
     predict(t,p,w,h,files) {
@@ -100,9 +100,14 @@ const Panic = (() => {
       const target = this.aim()
       const angle = Math.atan2(target.y-start.y,target.x-start.x)
       const speed = 180 + 95*this.time/duration + this.pages*3
+      // Project the true flight path to the edge of the visible board.
+      const entry = Math.max(0,
+        (limit(start.x,12,this.w-12)-start.x)/(Math.cos(angle)||1),
+        (limit(start.y,12,this.h-12)-start.y)/(Math.sin(angle)||1))
+      const warning = {x:start.x+Math.cos(angle)*entry,y:start.y+Math.sin(angle)*entry}
       const message = messages[Math.floor(this.random()*messages.length)]
       this.pings.push({...start, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
-        target, message, warn:.62, closest:Infinity, grazed:false})
+        target, warning, message, warn:.62, closest:Infinity, grazed:false})
       this.emit('warn',start)
     }
 
@@ -126,7 +131,7 @@ const Panic = (() => {
       this.chain = this.time < this.streakUntil ? Math.min(5,this.chain+1) : 1
       this.bestChain = Math.max(this.bestChain,this.chain)
       this.streakUntil = this.time+2.4
-      this.energy = Math.min(100,this.energy+20)
+      if (this.shield<=0) this.energy = Math.min(100,this.energy+15)
       this.score += 100*this.chain
       this.emit('page',file,'+'+100*this.chain)
       if (this.pages===goal) {

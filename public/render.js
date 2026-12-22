@@ -62,7 +62,7 @@ class Stage {
   alert(p,g){
     const c=this.c
     if(p.warn>0){
-      const x=Panic.limit(p.x,12,g.w-12), y=Panic.limit(p.y,12,g.h-12)
+      const {x,y}=p.warning
       const tx=p.target.x,ty=p.target.y
       c.save()
       c.beginPath()
