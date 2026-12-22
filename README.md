@@ -10,22 +10,31 @@ An arcade game about the document you meant to finish before you opened the grou
 
 | Mode | Goal | Twist |
 | --- | --- | --- |
-| Classic | Submit before midnight across six levels | Fly between rooftops and outwit a boss that learns from earlier levels. |
+| Classic | Submit before midnight across 15 levels | Explore three worlds and defeat a boss every fifth level. |
 | Daily | Collect 15 pages in 30 seconds | One heart. Everyone gets the same sequence of page locations until midnight in India. |
 | Overtime | Keep going for as long as possible | Each page adds one second, up to 18 seconds on the clock. |
 
 ### Classic campaign
 
-Clear a level to unlock the next. Each level has three stars for finishing, beating the time target and keeping all three hearts. Replays let you earn missing stars. Your browser remembers unlocks, best scores and fastest times.
+Select **Classic → Play** to open the [level map](https://ping-panic.netlify.app/#map). Follow the route from Sunset District through Moonlit Pines to Starfall Summit. Inspect a stop to see its goal, time limit and speed star target. Clear a level to unlock the next. Each level has three stars for finishing, beating the time target and keeping all three hearts. Replays let you earn missing stars. Your browser remembers unlocks, best scores and fastest times.
 
 | Level | Goal | New mechanic |
 | --- | --- | --- |
-| 1 · First draft | 5 pages in 35s | Learn to dodge slow alerts. |
-| 2 · Paper flight | 6 pages in 32s | Fly a paper plane between three lanes. |
-| 3 · Group project | 9 pages in 31s | Slip through a gap in a wall of messages. |
-| 4 · Deep work | 7 pages in 30s | Stay on each page for half a second. |
-| 5 · Rush hour | 10 pages in 28s | Evade red gates that anticipate lane changes. |
-| 6 · The Feed | 15 pages in 45s | Break the boss’s shields as it adds chat walls and triple shots. |
+| 1 · First draft | 5 pages in 35s | Move onto the gold pages. Dodge the pink alerts. |
+| 2 · Loose sheets | 6 pages in 34s | Catch wandering pages as they bounce off the edges. |
+| 3 · Group project | 8 pages in 34s | Slip through the mint gap in each wall of messages. |
+| 4 · Deep work | 7 pages in 31s | Stay on each page for half a second to fill its ring. |
+| 5 · **King Spam** | 10 pages in 36s | Break the crown with gold pages. Dodge its volleys and chat walls. |
+| 6 · Paper trail | 9 pages in 34s | Collect pages in number order. The next one glows gold. |
+| 7 · Pop quiz | 9 pages in 31s | Move out of the red circles before they burst. |
+| 8 · Borrowed time | 10 pages in 12s | Beat the short clock. Each blue page adds four seconds. |
+| 9 · Crossfire | 10 pages in 35s | Catch drifting pages while paired alerts close in from both sides. |
+| 10 · **Night Owl** | 12 pages in 40s | The owl marks your trail for blasts. Avoid backtracking when its eyes flash. |
+| 11 · Signal relay | 6 pages in 42s | Touch gold, then mint within three seconds. Each linked pair scores one page. |
+| 12 · Side channels | 11 pages in 37s | Chat walls now sweep from all four sides. Look for the mint gaps. |
+| 13 · Still point | 8 pages in 36s | Fill each focus ring between blasts. Use Do Not Disturb to make space. |
+| 14 · Final edits | 12 pages in 42s | Chase numbered pages in order while they drift through chat walls. |
+| 15 · **The Feed** | 15 pages in 45s | Break 15 shields. Dodge the Feed’s predictions, trail blasts and triple shots. |
 
 ### Controls and challenges
 
@@ -40,7 +49,6 @@ Play Daily and collect at least one page. On retry, the purple ghost replays you
 | Action | Controls |
 | --- | --- |
 | Move | Mouse, arrows, WASD or drag on the board |
-| Fly | Move the mouse, tap a lane, or press left/right or A/D to switch lanes |
 | Silence notifications | Press Space or tap Do Not Disturb when full |
 | Pause | Esc, P or the pause button |
 | Toggle sound | M or the sound button |
@@ -49,7 +57,7 @@ Before the AI has enough examples, pings aim at your current position. Watch the
 
 ## Two sentences for Devpost
 
-When I sit down to finish an assignment, one group chat alert can pull me away long enough to miss my deadline. In Ping Panic, I fly my notes through a city of alerts and dodge a boss that has learned how I move, timing bursts of Do Not Disturb to submit before midnight.
+When I sit down to finish an assignment, one group chat alert can pull me away long enough to miss my deadline. In Ping Panic, I dodge chat walls, hold my focus on each page and face three bosses that learn how I move, timing bursts of Do Not Disturb to submit before midnight.
 
 ## How it works
 
@@ -63,9 +71,7 @@ Plain JavaScript runs a fixed 120 Hz simulation. Canvas 2D draws sprites, warnin
 
 The opponent trains a **weighted five-nearest-neighbors regression model** in the browser during each run. Roughly every 140 milliseconds it records normalized cursor position, velocity and the offset to the nearest page. After 1.1 seconds it pairs that observation with the actual displacement. Once it has five examples, each aimed attack uses the five most similar states among the last 180 examples to forecast a target. Closer matches have more weight. An alert follows a straight line after its warning, so a last-second turn can fool it.
 
-The recap plots the last completed forecast. The dashed pink line ends at the predicted location and the mint line ends at the actual location. The “Fooled AI” counter counts forecasts that missed by at least 90 game units at the 1.1-second mark. This measures prediction error independently of when an alert crosses the target. In Classic, successful desktop levels before the boss save up to 100 normalized movement examples locally. Group project, Deep work and The Feed load those examples at the new board size. The boss shows how many of its five matches came from earlier levels. Daily and Overtime start fresh on each attempt.
-
-The paper plane flies through a perspective projection of buildings and gates drawn on the canvas. In Rush hour a three-by-three transition table counts which lane you choose after each previous lane. The most frequent choice attracts a red gate when it is safe to place one there. A gold page always remains reachable. This table resets on retry.
+The recap plots the last completed forecast. The dashed pink line ends at the predicted location and the mint line ends at the actual location. The “Fooled AI” counter counts forecasts that missed by at least 90 game units at the 1.1-second mark. This measures prediction error independently of when an alert crosses the target. Classic keeps the last 100 normalized examples from cleared non-boss levels in this browser. Each level after First draft loads them at the new board size. Each boss shows how many of its five matches came from earlier levels. Daily and Overtime start fresh on each attempt.
 
 The device stores best scores, stars, sound preference and one Daily ghost in local storage. The ghost records only in-game coordinates at 20 Hz, stays on this device and is replaced by the next personal best. Race links exclude cursor coordinates. The notifications are fictional and the game never reads or silences your phone.
 
@@ -73,7 +79,7 @@ The mouse uses a native pixel-art cursor. Pointer samples move the player immedi
 
 ## Run and test
 
-To serve the game locally, run `python3 -m http.server 8080 --directory public` and open [localhost:8080](http://localhost:8080). Run `node --test` with a current Node.js version. The tests cover player movement, scoring, damage, the deadline, near misses, quiet windows, warning geometry and learning from opposite movement histories. They also cover fast swipes, the daily reset, Overtime, wave patterns and the prediction recap. Campaign tests play through all six levels, check saved progress, validate the lane predictor and verify that the boss uses earlier movements.
+To serve the game locally, run `python3 -m http.server 8080 --directory public` and open [localhost:8080](http://localhost:8080). Run `node --test` with a current Node.js version. The tests cover player movement, scoring, damage, the deadline, near misses, quiet windows, warning geometry and learning from opposite movement histories. They also cover fast swipes, the daily reset, Overtime, wave patterns and the prediction recap. Campaign tests play through all 15 levels, check saved progress and older save migration, verify the bosses and exercise drifting pages, hazards, relays and timed pickups.
 
 For Netlify, use the repository root and the committed `netlify.toml`. The publish directory is `public` and the build command is empty. For a manual release, upload just the contents of `public` to the target site.
 
