@@ -1,5 +1,46 @@
-# Ping Panic
+# Ping Panic!
 
-An arcade game about trying to finish an assignment while your phone demands attention. Built for [Larpathon](https://larpathon1.devpost.com/).
+An arcade game about the document you meant to finish before you opened the group chat. Built for [Larpathon](https://larpathon1.devpost.com/) on December 22, 2026.
 
-Open `public/index.html` in a browser or serve `public` as a static directory. No install, build step, account or API key needed.
+## Play
+
+[Download the game](https://github.com/netxspider/LARPATHON/archive/refs/heads/main.zip), unzip it and open `public/index.html` in a modern browser. All artwork, sounds and game logic work offline. No sign-in or build required.
+
+You have **45 seconds** to collect **15 gold pages**. The third notification that hits you ends the run. The last page submits the assignment automatically.
+
+| Action | Controls |
+| --- | --- |
+| Move | Mouse, arrows, WASD or drag on the board |
+| Silence notifications | Press Space or tap Do Not Disturb when full |
+| Pause | Esc, P or the pause button |
+| Toggle sound | M or the sound button |
+
+The first few pings aim at your current position. Watch the dotted pink line and change direction when the AI starts to anticipate your route.
+
+## Two sentences for Devpost
+
+When I sit down to finish an assignment, one group chat alert can pull me away long enough to miss my deadline. In Ping Panic, I dodge notifications that learn my routes and time short bursts of Do Not Disturb to finish 15 pages before midnight.
+
+## How it works
+
+A page is worth 100 points. Pick up the next one within 2.4 seconds to raise the multiplier, up to 5×. A hit breaks the streak. Finishing adds 20 points per remaining second rounded up and 100 per remaining heart.
+
+Do Not Disturb starts at 40%. Each page adds 15 percentage points outside quiet time. A near miss earns 50 points and adds 25 percentage points. Spend a full meter to clear every pending alert for 30 points each and prevent new ones for three seconds. Wait for a crowd to score more, or clear early to protect a streak.
+
+### Technical summary
+
+Plain JavaScript runs a fixed 120 Hz simulation. Canvas 2D draws sprites, warning lines and effects. HTML and CSS handle the responsive menus, and Web Audio generates the sound effects. No remote inference, account or API key is needed.
+
+The opponent trains a **weighted five-nearest-neighbors regression model** in the browser during each run. Roughly every 180 milliseconds it records normalized cursor position, velocity and the offset to the nearest page. After 1.4 seconds it pairs that observation with the actual displacement. Once it has five examples, each new alert uses the five most similar states among the last 180 examples to forecast a target. Closer matches have more weight. An alert follows a straight line after its warning, so a last-second turn can fool it.
+
+The results screen counts forecasts within 90 game units at the 1.4-second mark. This measures prediction error independently of when an alert crosses the target. Each retry clears the training data. Only the best score and sound preference persist in local storage. The notifications are fictional and the game never reads or silences your phone.
+
+## Run and test
+
+To serve the game locally, run `python3 -m http.server 8080 --directory public` and open [localhost:8080](http://localhost:8080). Run `node --test` with a current Node.js version. The tests cover player movement, scoring, damage, the deadline, near misses, quiet windows, warning geometry and learning from opposite movement histories.
+
+For Netlify, use the repository root and the committed `netlify.toml`. The publish directory is `public` and the build command is empty. For a manual release, upload just the contents of `public` to the target site.
+
+## Credits
+
+Built with coding assistance from OpenAI Codex. The title illustration was generated with OpenAI image generation for this game. The pixel lettering, sprites and icons are drawn in code or SVG. DM Sans is bundled under the [SIL Open Font License](public/OFL.txt).
