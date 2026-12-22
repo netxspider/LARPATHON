@@ -332,7 +332,7 @@ const Panic = (() => {
         this.track.push([Math.round(p.x/this.w*1000)/1000,Math.round(p.y/this.h*1000)/1000])
       }
       this.brain.observe(this.time,p,this.w,this.h,this.files)
-      this.pickUp()
+      this.pickUp(dt)
       if (this.result) return
       if (this.shield<=0 && this.time>=this.nextPing) {
         this.attack()
