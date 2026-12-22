@@ -216,7 +216,7 @@ canvas.mouse{cursor:url(cursor.svg) 12 17,crosshair}
 #total{color:var(--gold)}
 #mapWindow{position:relative;flex:1;min-height:0;isolation:isolate;border-radius:17px;border:2px solid #9987ce;overflow:hidden;box-shadow:0 5px #0c081d,0 14px 60px #0b082779;background:#322054}
 #mapWindow{overflow:hidden auto;scrollbar-color:#ae93d5 #281638;overscroll-behavior:contain;touch-action:pan-y}
-#route{--height:clamp(400px,56dvh,520px);position:relative;height:calc(var(--height)*var(--worlds));isolation:isolate}
+#route{--height:clamp(435px,61dvh,600px);position:relative;height:calc(var(--height)*var(--worlds));isolation:isolate}
 .district{position:absolute;left:0;right:0;height:calc(var(--height) + 1px);overflow:hidden}
 .district+.district{border-bottom:2px solid #17122a88}
 .district canvas{position:absolute;inset:0;image-rendering:pixelated;pointer-events:none}
@@ -309,6 +309,7 @@ canvas.frozen{cursor:none!important}
   .travel select,#locate{padding:0 6px;font-size:12px}
   .travel span{font-size:0}
   .travel span:after{content:'↑ Scroll';font-size:12px}
+  .travel span.atTop:after{content:'↓ Scroll'}
   #campaign{min-height:0;height:99dvh}
   .stop{touch-action:pan-y}
 }
@@ -317,5 +318,5 @@ canvas.frozen{cursor:none!important}
   #campaign{gap:5px}
   .travel select,#locate{min-height:27px;font-size:12px}
   .travel span{font-size:12px}
-  .travel span:after{content:none}
+  .travel span:after,.travel span.atTop:after{content:none}
 }

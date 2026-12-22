@@ -48,8 +48,8 @@ function buildMap(){
     scene.setAttribute('aria-hidden','true')
     const name=document.createElement('div')
     name.className='worldName'
-    const boss=points[id*5+4],next=points[id*5+5]||boss
-    if(boss.x+next.x<1000)name.classList.add('right')
+    const boss=points[id*5+4]
+    if(boss.x<500)name.classList.add('right')
     name.innerHTML='<b>'+String(id+1).padStart(2,'0')+'</b>'+world
     name.style.setProperty('--accent',Scenery.accent(id))
     band.append(scene,name)
@@ -59,15 +59,20 @@ function buildMap(){
     option.textContent=(id+1)+' · '+world
     $('#regions').append(option)
   }
-  // Smooth interpolating curves. Tangents use neighboring nodes and
-  // always point upward, so a path cannot loop back over a lower level.
+  // Share a tangent on both sides of each stop. Turn vertically at the
+  // edges of switchbacks and ease into a shallower slope on long runs.
+  const rng=Panic.seeded(campaign.seed^9317)
+  const bends=points.map((p,i)=>{
+    const before=points[i-1]||p,after=points[i+1]||p
+    const left=p.x-before.x,right=after.x-p.x
+    if(left*right<=0)return {x:0,y:.73+rng()*.22}
+    const slope=Math.min(Math.abs(left)/(before.y-p.y),Math.abs(right)/(p.y-after.y))
+    return {x:Math.sign(right)*slope*(.19+rng()*.18),y:.09+rng()*.14}
+  })
   for(let i=1;i<points.length;i++){
-    const a=points[i-1],b=points[i],prev=points[i-2]||a,after=points[i+1]||b
-    const dx=Panic.limit((b.x-prev.x)*.27,-135,135)
-    const ex=Panic.limit((after.x-a.x)*.27,-135,135)
-    const c=Panic.limit(a.x+dx,48,952),d=Panic.limit(b.x-ex,48,952)
-    const lift=(a.y-b.y)*.43
-    lines.push('<path d="M'+a.x+' '+a.y+' C'+c+' '+(a.y-lift)+' '+d+' '+(b.y+lift)+' '+b.x+' '+b.y+'"/>')
+    const a=points[i-1],b=points[i],gap=a.y-b.y,u=bends[i-1],v=bends[i]
+    const c=[a.x+gap*u.x,a.y-gap*u.y],d=[b.x-gap*v.x,b.y+gap*v.y]
+    lines.push('<path d="M'+a.x+' '+a.y+' C'+c+' '+d+' '+b.x+' '+b.y+'"/>')
   }
   route.insertAdjacentHTML('beforeend','<svg class="paths" viewBox="0 0 1000 '+mapHeight+'" preserveAspectRatio="none" aria-hidden="true">'+
     ['outline','road','dashes'].map(cls=>'<g class="'+cls+'">'+lines.join('')+'</g>').join('')+'</svg>')
@@ -95,6 +100,11 @@ function updateRegion(){
   const y=(mapWindow.scrollTop+mapWindow.clientHeight*.5)/(route.clientHeight||1)
   const id=Panic.limit(Math.floor((1-y)*Campaign.worlds.length),0,Campaign.worlds.length-1)
   $('#regions').selectedIndex=id
+  const hint=$('.travel span'),top=mapWindow.scrollTop<=1
+  if(hint.classList.contains('atTop')!==top){
+    hint.classList.toggle('atTop',top)
+    hint.textContent=top?'↓ Scroll back down':'↑ Scroll up to explore'
+  }
 }
 mapWindow.onscroll=updateRegion
 $('#regions').onchange=e=>centerLevel(e.target.selectedIndex*5+2)
