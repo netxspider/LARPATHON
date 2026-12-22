@@ -1,0 +1,9 @@
+.larpathon-history/
+generated_images/
+.DS_Store
+.netlify/
+.env*
+node_modules/
+*.bundle
+*.zip
+*.mp4
