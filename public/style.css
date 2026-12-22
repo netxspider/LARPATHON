@@ -42,9 +42,6 @@ h2{font-size:clamp(29px,4.5vw,42px);letter-spacing:-.045em;line-height:1.08;marg
 dialog .actions{margin-top:25px}
 dialog .actions button{flex:1;font-size:16px}
 dialog p{font-size:16px}
-.stat{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #ffffff25;font-size:17px}
-.stat b{color:var(--gold);font:800 18px var(--mono)}
-#detail .stat+p{margin-top:18px}
 body.playing{overflow:hidden;overscroll-behavior:none}
 .playing #room:after{background:#0e0824c9;backdrop-filter:blur(5px)}
 .playing header{display:none}
@@ -114,10 +111,8 @@ kbd{font:700 13px var(--mono);padding:4px;border:1px solid currentColor;border-r
 @media(max-width:380px){
   #menu .actions button{padding:0 9px;gap:5px}
   dialog .actions button{padding:0 8px;font-size:14px}
-  .stat,.stat b{font-size:14px}
 }
 @media(max-height:720px){
-  .stat{padding:7px 0}
   dialog{padding:22px}
   h2{margin-bottom:12px}
 }
@@ -130,3 +125,72 @@ kbd{font:700 13px var(--mono);padding:4px;border:1px solid currentColor;border-r
   kbd,.brain svg{display:none}
 }
 canvas.mouse{cursor:url(cursor.svg) 12 17,crosshair}
+
+/* Mode selection and wave status */
+#modes{display:flex;gap:4px;padding:4px;border-radius:11px;background:#100b24df;border:1px solid #72638e;width:min(92vw,clamp(355px,30vw,460px));margin:0 0 2vh}
+#modes button{flex:1;min-height:40px;font-size:clamp(14px,1.05vw,17px);color:#d2c7eb;padding:0 8px;background:transparent;border:0;border-radius:7px;box-shadow:none}
+#modes button[aria-pressed=true]{color:#180e2a;background:var(--mint);box-shadow:inset 0 -3px #40bea9}
+#mission{font-size:clamp(15px,1.35vw,22px)}
+#menu .actions{margin-top:2.6vh}
+#menu .record{margin-top:3vh}
+#stars{letter-spacing:2px;font:20px system-ui}
+#wave{text-align:center}
+#round{display:block;font:700 12px var(--mono);text-transform:uppercase;color:#cdc0e5;margin-bottom:3px}
+#pattern{font-size:17px;color:var(--gold)}
+#timer.urgent{color:#ff7895}
+#bar #mute,.brain{width:30%}
+#bar #wave{flex:1}
+#hint{max-width:96%;white-space:normal;text-align:center;width:max-content}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
+.summary b,.summary small,.forecast small{display:block}
+.summary b{font:800 clamp(17px,3.6vw,22px) var(--mono);color:var(--gold)}
+.summary small,.totals,.forecast small{color:#d8cdef;font-size:13px}
+.totals{text-align:center;margin:8px 0 0}
+.medals{display:flex;gap:4px;justify-content:space-between;flex-wrap:wrap;color:#cbbde0;font-size:13px;margin:16px 0}
+.medals .earned{color:var(--gold);font-weight:800}
+.forecast{display:flex;gap:14px;align-items:center;font-size:14px;background:#160f2d;border:1px solid #51416f;border-radius:10px;padding:10px}
+.forecast svg{width:46%;background:#251d43;border-radius:6px}
+.forecast small{margin:4px 0}
+.forecast span{color:#ff88a5}
+.forecast em{font-style:normal;color:var(--mint);padding-left:6px}
+.coach{margin-top:12px;font-size:15px}
+#share{background:none;border:0;color:var(--mint);font:700 14px DM,system-ui;text-decoration:underline;text-underline-offset:4px;min-height:36px;padding:0;margin:6px auto 0;box-shadow:none}
+#share:not([hidden])~.actions{margin-top:10px}
+#fallback{user-select:all;-webkit-user-select:all;font-size:14px;overflow-wrap:anywhere}
+@media(max-width:760px),(max-aspect-ratio:4/5){
+  #modes{margin:0 auto 2vh}
+  #mission{font-size:clamp(13px,3.7vw,18px)}
+  #menu{padding-top:25svh;max-width:100vw}
+  #menu h1{width:min(72vw,37svh,410px)}
+  #bar{gap:4px}
+  #bar .brain{width:auto}
+  #bar #mute{width:auto;padding:0 7px;min-width:100px}
+  #pattern{font-size:12px}
+  #round{font-size:9px}
+  .forecast{padding:7px;gap:10px}
+  .forecast small,.medals,.totals{font-size:12px}
+  .forecast svg{width:43%}
+  .forecast{font-size:13px}
+}
+@media(max-width:389px){
+  #bar #mute svg,#round{display:none}
+  #bar .brain,#bar #mute{font-size:12px}
+  #bar #mute{min-width:0}
+  .forecast small{font-size:10px}
+  .medals{justify-content:center;gap:4px 12px}
+}
+@media(max-height:560px) and (orientation:landscape){
+  #menu{padding:54px 0 14px}
+  #menu h1{width:min(38vh,192px)}
+  #modes{margin:0 0 8px;width:310px}
+  #modes button{min-height:31px}
+  #mission{font-size:13px}
+  #menu .actions,#menu .record{margin-top:10px}
+}
+#eyebrow{padding-right:34px;line-height:1.35}
+#menu .record{flex-wrap:wrap}
+@media(max-width:350px){
+  #bar #pattern{font-size:11px}
+  #bar .brain,#bar #mute{font-size:11px}
+  #share{font-size:12px;white-space:normal}
+}

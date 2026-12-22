@@ -64,6 +64,11 @@ class Stage {
     if(p.warn>0){
       const {x,y}=p.warning
       const tx=p.target.x,ty=p.target.y
+      if(p.gap!=null) {
+        const edge=p.vy>0?0:g.h-76
+        this.box(p.gap-42,edge,84,76,6,'#76f4db26')
+        this.text('GAP',p.gap,edge+44,16,mint)
+      }
       c.save()
       c.beginPath()
       c.setLineDash([5,7])
@@ -74,7 +79,7 @@ class Stage {
       c.stroke()
       c.setLineDash([])
       c.beginPath()
-      c.arc(tx,ty,9+p.warn*19,0,Math.PI*2)
+      if(!p.row)c.arc(tx,ty,9+p.warn*19,0,Math.PI*2)
       c.stroke()
       c.restore()
       this.box(x-12,y-12,24,24,7,pink)
@@ -108,6 +113,9 @@ class Stage {
     this.glow(w*.65,h*.4,h*.85,'#714dbe36')
     c.fillStyle='#b39bec28'
     for(let x=12;x<w;x+=30) for(let y=12;y<h;y+=30) c.fillRect(x,y,2,2)
+    if(g.waveName==='Autoplay'){
+      this.glow(w*.5,h,250,'#e33c9933')
+    }
     if(g.chain>=2){
       const color=g.chain===5?gold:mint
       this.text('×'+g.chain+' COMBO',w/2,35,23,color)
@@ -115,6 +123,17 @@ class Stage {
     }
     for(const f of g.files) {
       const y=f.y+(this.reduced?0:3*Math.sin(t*5+f.x))
+      if(f.ready>t){
+        c.strokeStyle='#ffda65'
+        c.lineWidth=3
+        c.beginPath()
+        c.arc(f.x,y,26,-Math.PI/2,Math.PI*(1.5-2*(f.ready-t)/g.pageDelay))
+        c.stroke()
+        c.globalAlpha=.34
+        sprite(c,'file',f.x-19,y-21,3)
+        c.globalAlpha=1
+        continue
+      }
       this.glow(f.x,y,50,'#ffcf4977')
       this.box(f.x-20,y-22,40,44,8,gold)
       sprite(c,'file',f.x-19,y-21,3)

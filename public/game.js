@@ -3,10 +3,51 @@ const panel=$('#panel'), canvas=$('canvas'), stage=new Stage(canvas)
 const keys=new Set()
 let game, sound, audio, mode='menu', frame, last, clock=0, best
 const coarse=matchMedia('(pointer:coarse)').matches
-try { best=Number(localStorage.getItem('panic.best'))||0; sound=localStorage.getItem('panic.sound')!=='off' }
-catch { best=0; sound=true }
 const score=n=>n.toLocaleString('en-US')
-$('#record').textContent=score(best)
+const modes=[...document.querySelectorAll('[data-mode]')]
+let choice='classic', recordKey, earned
+const missions={
+  classic:'Finish your assignment before midnight.<br>15 pages, 45 seconds, three hearts.',
+  daily:'One route for everyone. Just one heart.<br>15 pages in 30 seconds. Resets at midnight IST.',
+  overtime:'Survive the all-nighter.<br>Start with 18 seconds. Each page adds one.'
+}
+const goals={
+  classic:['Send the assignment','Finish in 15s','Keep all 3 hearts'],
+  daily:['Send the assignment','Finish in 12s','Win without DND'],
+  overtime:['Reach 15 pages','Reach 30 pages','Reach 50 pages']
+}
+function get(key){
+  try{return localStorage.getItem(key)}catch{return null}
+}
+function save(key,value){
+  try{localStorage.setItem(key,String(value))}catch{}
+}
+sound=get('panic.sound')!=='off'
+function showRecord(){
+  $('#record').textContent=score(best)
+  $('#stars').textContent=goals[choice].map((_,i)=>earned&(1<<i)?'★':'☆').join('')
+  $('#stars').title=goals[choice].join(' • ')
+  $('#stars').setAttribute('aria-label',goals[choice].map((goal,i)=>goal+(earned&(1<<i)?' earned':' unearned')).join(', '))
+}
+function selectMode(name){
+  const key=name==='classic'?'panic.best':'panic.'+name+(name==='daily'?'.'+Panic.dayKey():'')
+  choice=name
+  if(recordKey!==key){
+    recordKey=key
+    best=Number(get(key))||0
+    earned=Number(get(key+'.stars'))||0
+  }
+  for(const btn of modes)btn.setAttribute('aria-pressed',String(btn.dataset.mode===choice))
+  $('#mission').innerHTML=missions[choice]
+  showRecord()
+}
+for(const btn of modes)btn.onclick=()=>selectMode(btn.dataset.mode)
+function readMode(){
+  const hash=window.location?.hash?.slice(1)
+  selectMode(modes.some(btn=>btn.dataset.mode===hash)?hash:'classic')
+}
+readMode()
+window.addEventListener('hashchange',()=>{if(mode==='menu')readMode()})
 function enableAudio(){
   if(!sound || !window.AudioContext) return
   try{
@@ -64,6 +105,8 @@ function modal(kind,label,title,html,cta,action){
   mode=kind
   resetInput()
   cancelAnimationFrame(frame)
+  $('#share').hidden=kind!=='result'
+  $('#fallback').hidden=true
   $('#eyebrow').textContent=label
   $('#heading').textContent=title
   $('#detail').innerHTML=html
@@ -80,16 +123,18 @@ function home(){
   $('#menu').hidden=false
   $('#game').hidden=true
   document.body.classList.remove('playing')
+  selectMode(choice)
   $('#start').focus({preventScroll:true})
 }
 function how(){
   enableAudio()
   tone(550)
-  modal('help','FIELD GUIDE','How to play',
-    '<div class="tip">'+icon('page')+'<div><strong>Grab 15 pages in 45 seconds.</strong> Move with your mouse, arrow keys or WASD. On a phone, drag anywhere on the board.</div></div>'+
-    '<div class="tip">'+icon('heart')+'<div><strong>Dodge the pings.</strong> The AI learns your routes. Pink lines show its aim. Switch direction to fool it. Three hits end the run.</div></div>'+
-    '<div class="tip">'+icon('moon')+'<div><strong>Silence the swarm.</strong> Pages and close calls charge Do Not Disturb while alerts are on. Tap it or press Space when full for three quiet seconds.</div></div>'+
-    '<p>Chain pages within 2.4 seconds to earn up to 5× points.</p>', 'Start game',start)
+  const extra=choice==='overtime'?'Quiet lasts 1.6 seconds. The timer caps at 18.':'Quiet lasts three seconds.'
+  modal('help',Panic.modes[choice].name.toUpperCase(),'How to play',
+    '<div class="tip">'+icon('page')+'<div><strong>'+missions[choice]+'</strong> Move with the mouse, arrows or WASD. On mobile, drag. Collect pages as they turn gold.</div></div>'+
+    '<div class="tip">'+icon('heart')+'<div><strong>Dodge the pings.</strong> Pink lines show the AI’s aim. Every five pages, watch for a new pattern. Slip through the green gap in group chats.</div></div>'+
+    '<div class="tip">'+icon('moon')+'<div><strong>Do Not Disturb.</strong> Pages and close calls charge it. Tap it or press Space when full. '+extra+'</div></div>'+
+    '<p>Chain pages within 2.4 seconds for up to 5× points.</p>'+medals(earned), 'Start game',start)
 }
 function pause(){
   if(mode!=='play')return
@@ -116,7 +161,8 @@ function start(){
   $('#menu').hidden=true
   const aspect=canvas.clientWidth/canvas.clientHeight
   const base=aspect<1?455:545
-  game=new Panic.Game(base*Math.max(1,aspect),base*Math.max(1,1/aspect))
+  selectMode(choice)
+  game=new Panic.Game(base*Math.max(1,aspect),base*Math.max(1,1/aspect),Math.random,choice)
   stage.reset()
   clock=0
   $('#hint').textContent=coarse?'Drag to collect the gold pages':'Mouse or arrows • Collect gold pages'
@@ -125,45 +171,97 @@ function start(){
   resume()
   notes([392,523,784])
 }
-function finish(){
-  const g=game, won=g.result==='sent', record=g.score>best
-  if(record){
-    best=g.score
-    $('#record').textContent=score(best)
-    try{localStorage.setItem('panic.best',best)}catch{}
+function medals(mask){
+  return '<div class="medals">'+goals[choice].map((goal,i)=>'<span class="'+(mask&(1<<i)?'earned':'')+'">'+(mask&(1<<i)?'★ ':'☆ ')+goal+'</span>').join('')+'</div>'
+}
+
+// Show the last graded forecast in normalized arena coordinates.
+function replay(g){
+  const brain=g.brain, item=brain.lastForecast
+  if(!item)return '<p class="coach">Keep playing for a few seconds to see the AI’s first prediction.</p>'
+  const pt=p=>[10+p.x/g.w*172,10+p.y/g.h*76]
+  const [a,b]=pt(item.from),[x,y]=pt(item.actual),[u,v]=pt(item.guess)
+  const misses=brain.predictions-brain.correct
+  return '<div class="forecast"><svg viewBox="0 0 192 96" aria-label="Last prediction compared with your position '+Panic.forecastDelay+' seconds later">'+
+    '<path d="M'+a+' '+b+'L'+u+' '+v+'" stroke="#ff7190" stroke-width="2" stroke-dasharray="4 4"/>'+
+    '<path d="M'+a+' '+b+'L'+x+' '+y+'" stroke="#76f4db" stroke-width="2"/>'+
+    '<circle cx="'+a+'" cy="'+b+'" r="3" fill="#fff6db"/>'+
+    '<circle cx="'+u+'" cy="'+v+'" r="7" stroke="#ff7190" stroke-width="2" fill="none"/>'+
+    '<circle cx="'+x+'" cy="'+y+'" r="4" fill="#76f4db"/></svg>'+
+    '<div><b>Fooled AI '+misses+'/'+brain.predictions+'</b><small>Last prediction · '+Panic.forecastDelay+'s</small>'+
+    '<span>○ AI aim</span> <em>● You</em></div></div>'
+}
+async function copyChallenge(){
+  const g=game,btn=$('#share')
+  const label=g.mode==='daily'?'Daily '+g.day:g.rules.name
+  const url=window.location?.protocol==='https:'?window.location.origin+window.location.pathname:'https://ping-panic.netlify.app/'
+  const message='Ping Panic! '+label+' • '+g.pages+' pages • '+score(g.score)+' points • '+g.time.toFixed(1)+'s. Can you beat me? '+url+'#'+g.mode
+  try {
+    await navigator.clipboard.writeText(message)
+    if(g===game)btn.textContent='Challenge copied!'
+  } catch {
+    if(g!==game)return
+    $('#fallback').textContent=message
+    $('#fallback').hidden=false
+    btn.textContent='Select the challenge below to copy'
   }
-  const stat=(label,value)=>'<div class="stat"><span>'+label+'</span><b>'+value+'</b></div>'
-  const tip=won&&!g.clears?'You beat the clock with notifications on. Use Do Not Disturb to earn points for clearing them.':!g.clears?'Try switching on Do Not Disturb as soon as it fills.':won?
-    'Keep your combo going and save all three hearts for a higher score.':
-    'Change course when you see a pink line. The AI is betting you’ll repeat a route.'
-  const learned=g.brain.predictions
-  modal('result',record?'NEW HIGH SCORE':won?'BEAT THE CLOCK':'TRY AGAIN',
-    won?'Assignment sent!':g.result==='hit'?'Lost focus!':'Missed midnight!',
-    stat('Score',score(g.score))+stat('Pages',g.pages+' / '+Panic.goal)+
-    stat('Time played',g.time.toFixed(1)+'s')+stat('Best combo','×'+g.bestChain)+
-    stat('Pings silenced',g.silenced)+stat('Close calls',g.grazes)+
-    (learned?stat('AI guesses within 90 units',g.brain.correct+' / '+learned):'')+
-    '<p>'+tip+'</p>', 'Play again',start)
-  notes(won?[523,659,784,1047,1319]:[330,247,196,147])
+}
+$('#share').onclick=copyChallenge
+function finish(){
+  const g=game, won=g.result==='sent', record=g.score>best, endless=choice==='overtime'
+  const previous=best
+  const badges=endless?[15,30,50].map(n=>g.pages>=n):
+    [won,won&&g.time<=(choice==='daily'?12:15),won&&(choice==='daily'?!g.clears:g.lives===3)]
+  const mask=badges.reduce((sum,flag,i)=>sum+(flag?1<<i:0),0)
+  const unlocked=mask&~earned
+  earned|=mask
+  best=Math.max(best,g.score)
+  save(recordKey,best)
+  save(recordKey+'.stars',earned)
+  showRecord()
+  const stat=(label,value)=>'<div><small>'+label+'</small><b>'+value+'</b></div>'
+  const next=goals[choice].find((_,i)=>!(earned&(1<<i)))
+  const tip=!won&&!endless&&g.energy>=100?'You had a full charge. Press Space to clear the board.':
+    g.lives===0&&g.waveName==='Group chat'?'Watch for the green gap. Cross the chat row there.':
+    !won&&!endless?'Turn away from the dotted pink line before the ping arrives.':
+    next?'Next star · '+next:'All three stars earned. Try a new mode or challenge a friend.'
+  const title=won?'Assignment sent!':endless?'Shift over!':g.result==='hit'?'Lost focus!':'Missed midnight!'
+  const tag=record?'NEW BEST'+(previous?' +'+score(g.score-previous):''):unlocked?'NEW STAR':won?'BEAT THE CLOCK':'TRY AGAIN'
+  $('#share').textContent='Copy challenge'
+  modal('result',g.rules.name.toUpperCase()+' / '+tag,title,
+    '<div class="summary">'+stat('Score',score(g.score))+stat('Pages',g.pages+(endless?'':'/15'))+
+    stat('Time',g.time.toFixed(1)+'s')+stat('Combo','×'+g.bestChain)+'</div>'+
+    '<div class="totals">'+g.silenced+' silenced · '+g.grazes+' close calls · Wave '+g.wave+'</div>'+
+    medals(mask)+replay(g)+'<p class="coach">'+tip+'</p>', 'Play again',start)
+  notes(won||endless&&record?[523,659,784,1047,1319]:[330,247,196,147])
 }
 function update(){
   const g=game
   const text=(id,value)=>{const el=$(id);if(el.textContent!==value)el.textContent=value}
   text('#points',score(g.score))
-  text('#timer','0:'+String(Math.ceil(Panic.duration-g.time)).padStart(2,'0'))
-  text('#count',g.pages+'/'+Panic.goal)
+  text('#timer','0:'+String(Math.ceil(g.remaining)).padStart(2,'0'))
+  text('#count',g.pages+(choice==='overtime'?'':'/'+Panic.goal))
+  text('#round',g.rules.name+' / '+g.wave)
+  text('#pattern',g.waveName)
+  $('#timer').classList.toggle('urgent',g.remaining<=5)
   const hearts=$('#hearts')
-  if(hearts.dataset.lives!==String(g.lives)){
-    hearts.dataset.lives=g.lives
+  const lifeKey=g.lives+'/'+g.rules.lives
+  if(hearts.dataset.lives!==lifeKey){
+    hearts.dataset.lives=lifeKey
     hearts.setAttribute('aria-label',g.lives+' lives')
-    hearts.innerHTML=icon('heart').repeat(g.lives)+'<span class="lost">'+icon('heart').repeat(3-g.lives)+'</span>'
+    hearts.innerHTML=icon('heart').repeat(g.lives)+'<span class="lost">'+icon('heart').repeat(g.rules.lives-g.lives)+'</span>'
   }
   const n=g.brain.samples.length
   text('#ai',n<5?'AI learning…':'AI predicting')
-  text('#samples',n+' move samples')
+  text('#samples',g.brain.predictions?'Fooled '+(g.brain.predictions-g.brain.correct)+'/'+g.brain.predictions:n+' move samples')
   const active=g.shield>0
-  $('#mute').disabled=active||g.energy<100
-  $('#mute').style.setProperty('--charge',g.energy+'%')
+  const button=$('#mute')
+  const disabled=active||g.energy<100
+  if(button.disabled!==disabled)button.disabled=disabled
+  if(button.dataset.energy!==String(g.energy)){
+    button.dataset.energy=g.energy
+    button.style.setProperty('--charge',g.energy+'%')
+  }
   text('#charge',active?'Quiet • '+g.shield.toFixed(1)+'s':g.energy<100?'DND • '+g.energy+'%':'Do Not Disturb')
   $('#hint').hidden=g.time>3 || g.pages>0
   for(const e of g.events){
@@ -175,6 +273,7 @@ function update(){
     if(e.type==='hit')tone(110,0,.25,'square')
     if(e.type==='graze')tone(990,0,.08)
     if(e.type==='mute')notes([1047,784,659,523])
+    if(e.type==='wave')notes([440,660,880])
     if(e.type==='warn')tone(290,0,.08)
   }
   g.events.length=0

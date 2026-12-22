@@ -90,9 +90,9 @@ test('score a forecast at its deadline even between training samples',()=>{
   const observe=t=>model.observe(t,p,960,540,[])
   for(let i=0;i<=15;i++) observe(i/5)
   assert.ok(model.predict(3.01,p,960,540,[]).learned)
-  for(let i=16;i<=22;i++) observe(i/5)
+  for(let i=16;i<=20;i++) observe(i/5)
   assert.equal(model.predictions,0)
-  observe(4.42)
+  observe(4.12)
   assert.equal(model.correct,1)
 })
 test('warning markers sit on the incoming trajectory from all four sides',()=>{
@@ -134,4 +134,82 @@ test('one flick can collect a page and collide, but cannot hit a warning',()=>{
   assert.equal(g.lives,2)
   assert.equal(g.pings[0].x,720)
   assert.equal(g.player.x,959)
+})
+test('daily route resets at midnight IST and stays fixed across boards and retries',()=>{
+  const {dayKey}=require('../public/engine.js')
+  assert.equal(dayKey(Date.parse('2026-12-22T18:29:59Z')),'2026-12-22')
+  assert.equal(dayKey(Date.parse('2026-12-22T18:30:00Z')),'2026-12-23')
+  function route(w,h,day){
+    const g=new Game(w,h,Math.random,'daily',day)
+    assert.equal(g.lives,1)
+    assert.equal(g.remaining,30)
+    const positions=[]
+    while(!g.result && g.time<31){
+      const file=g.files[0]
+      positions.push([Math.round(file.x/w*1000),Math.round(file.y/h*1000)])
+      g.nextPing=Infinity
+      g.step(.6,{target:file})
+    }
+    assert.equal(g.result,'sent')
+    assert.equal(positions.length,15)
+    return positions
+  }
+  const a=route(960,540,'2026-12-22')
+  assert.deepEqual(a,route(455,750,'2026-12-22'))
+  assert.notDeepEqual(a,route(960,540,'2026-12-23'))
+})
+test('overtime rewards each page with a second and continues past 15 pages',()=>{
+  const g=new Game(960,540,Math.random,'overtime')
+  g.nextPing=Infinity
+  run(g,240)
+  const before=g.remaining
+  g.collect(g.player)
+  assert.equal(g.remaining,before+1)
+  for(let i=0;i<15;i++)g.collect(g.player)
+  assert.equal(g.remaining,18)
+  assert.equal(g.result,'')
+  assert.equal(g.wave,4)
+  assert.equal(g.mute(),true)
+  assert.equal(g.shield,1.6)
+  run(g,1081)
+  assert.equal(g.result,'late')
+})
+test('a chat wall has an open lane and autoplay crosses from opposite edges',()=>{
+  for(const w of [455,960]){
+    const g=new Game(w,545)
+    for(let i=0;i<5;i++)g.collect(g.player)
+    g.attack()
+    assert.equal(g.waveName,'Group chat')
+    const x=g.pings.find(p=>p.gap!=null).gap
+    assert.ok(g.pings.every(p=>p.row&&Math.abs(p.x-x)>63))
+    g.mute()
+    assert.equal(g.pings.length,0)
+    for(let i=0;i<5;i++)g.collect(g.player)
+    g.attack()
+    assert.equal(g.waveName,'Autoplay')
+    assert.equal(g.pings.length,2)
+    const [a,b]=g.pings
+    assert.ok(a.vx*b.vx<0 || a.vy*b.vy<0)
+    assert.equal(a.target,b.target)
+  }
+})
+test('daily one-hit rule stops the run even in a long swipe',()=>{
+  const g=new Game(960,540,Math.random,'daily')
+  g.pings=[{x:680,y:270,warn:0,closest:Infinity}]
+  g.point(940,270)
+  assert.equal(g.result,'hit')
+  assert.ok(g.player.x<680)
+})
+test('prediction report saves actual positions independently of later movement',()=>{
+  const g=new Game(960,540)
+  g.nextPing=Infinity
+  run(g,160)
+  const predicted=g.aim()
+  run(g,90,{x:1})
+  const item=g.brain.lastForecast
+  assert.equal(item.guess,predicted)
+  assert.ok(Math.abs(item.error-355*1.1)<7)
+  const x=item.actual.x
+  run(g,10,{x:-1})
+  assert.equal(item.actual.x,x)
 })

@@ -25,12 +25,17 @@
 <main>
   <section id="menu">
     <h1 aria-label="Ping Panic!"><span id="logo"></span><img src="bell.svg" alt=""></h1>
-    <p>Finish your assignment before midnight.<br>Dodge the pings. Outsmart the AI.</p>
+    <div id="modes" role="group" aria-label="Game mode">
+      <button data-mode="classic" aria-pressed="true">Classic</button>
+      <button data-mode="daily" aria-pressed="false">Daily</button>
+      <button data-mode="overtime" aria-pressed="false">Overtime</button>
+    </div>
+    <p id="mission" aria-live="polite"></p>
     <div class="actions">
       <button class="primary" id="start"><span data-icon="play"></span>Start game</button>
       <button id="how"><span data-icon="question"></span>How to play</button>
     </div>
-    <div class="record"><span data-icon="cup"></span> Best score <b id="record">0</b></div>
+    <div class="record"><span data-icon="cup"></span> Best score <b id="record">0</b><span id="stars" aria-label="Medals"></span></div>
   </section>
   <section id="game" hidden aria-label="Assignment challenge">
     <div class="hud">
@@ -45,6 +50,7 @@
     </div>
     <div id="bar">
       <div class="brain"><span data-icon="bot"></span><div><b id="ai"></b><small id="samples"></small></div></div>
+      <div id="wave"><small id="round"></small><b id="pattern"></b></div>
       <button id="mute" disabled><span data-icon="moon"></span><span id="charge"></span><kbd>Space</kbd><i></i></button>
     </div>
   </section>
@@ -54,6 +60,8 @@
   <div id="eyebrow"></div>
   <h2 id="heading"></h2>
   <div id="detail"></div>
+  <button id="share" hidden>Copy challenge</button>
+  <p id="fallback" hidden></p>
   <div class="actions">
     <button class="primary" id="continue"></button>
     <button id="home">Main menu</button>
