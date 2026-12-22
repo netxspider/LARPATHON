@@ -59,3 +59,27 @@ test('deadline ends a stationary run even without pings',()=>{
   run(g,duration*60+1)
   assert.equal(g.result,'late')
 })
+test('opposite training traces change the aim for the exact same player state',()=>{
+  const {Predictor}=require('../public/engine.js')
+  function train(sign) {
+    const model=new Predictor()
+    const p={x:480,y:270,vx:0,vy:0}
+    assert.equal(model.predict(0,p,960,540,[]).learned,false)
+    for (let i=0;i<6;i++) {
+      model.observe(i*3,p,960,540,[])
+      model.observe(i*3+1.5,{...p,x:480+sign*180},960,540,[])
+    }
+    return model.predict(17,p,960,540,[])
+  }
+  assert.ok(train(1).x>600)
+  assert.ok(train(-1).x<360)
+})
+test('the live game trains from actual movement and grades forecasts',()=>{
+  const g=new Game(960,540)
+  run(g,45,{x:1})
+  run(g,75,{y:-1})
+  run(g,45,{x:-1})
+  assert.equal(g.aim().learned,true)
+  run(g,120)
+  assert.ok(g.brain.predictions>=1)
+})

@@ -10,11 +10,59 @@ const Panic = (() => {
     ['Squad', 'Need a fifth'], ['Sale', 'Flash drop!']
   ]
 
+  // Online k-nearest-neighbors regression. Learn where this player tends
+  // to be 1.4s later, given their motion, location and nearest page.
+  class Predictor {
+    constructor() {
+      this.samples=[]
+      this.pending=[]
+      this.next=0
+      this.predictions=0
+      this.correct=0
+    }
+    features(p,w,h,files) {
+      const f=files.reduce((a,b)=>distance(p,a)<distance(p,b)?a:b,files[0]) || p
+      return [p.x/w,p.y/h,p.vx/500,p.vy/500,(f.x-p.x)/w,(f.y-p.y)/h]
+    }
+    observe(t,p,w,h,files) {
+      if(t<this.next) return
+      this.next=t+.18
+      while(this.pending.length && this.pending[0].due<=t) {
+        const s=this.pending.shift()
+        if(s.forecast) {
+          this.predictions++
+          if(distance(s.forecast,p)<90) this.correct++
+        } else {
+          this.samples.push({features:s.features,dx:p.x-s.x,dy:p.y-s.y})
+          if(this.samples.length>180) this.samples.shift()
+        }
+      }
+      this.pending.push({due:t+1.4,features:this.features(p,w,h,files),x:p.x,y:p.y})
+    }
+    predict(t,p,w,h,files) {
+      if(this.samples.length<5) return {x:p.x,y:p.y,learned:false}
+      const now=this.features(p,w,h,files)
+      const nearest=this.samples.map(s=>({...s,error:s.features.reduce(
+        (sum,v,i)=>sum+(v-now[i])**2,0)})).sort((a,b)=>a.error-b.error).slice(0,5)
+      let dx=0,dy=0,total=0
+      for(const s of nearest) {
+        const weight=1/(.04+s.error)
+        total+=weight
+        dx+=s.dx*weight
+        dy+=s.dy*weight
+      }
+      const target={x:limit(p.x+dx/total,24,w-24),y:limit(p.y+dy/total,24,h-24),learned:true}
+      this.pending.push({due:t+1.4,forecast:target})
+      return target
+    }
+  }
+
   class Game {
     constructor(w, h, random = Math.random) {
       this.w = w
       this.h = h
       this.random = random
+      this.brain = new Predictor()
       this.player = {x:w/2, y:h/2, vx:0, vy:0}
       this.time = this.score = this.pages = this.chain = this.bestChain = 0
       this.shield = this.safe = this.clears = this.grazes = this.silenced = 0
@@ -58,7 +106,7 @@ const Panic = (() => {
       this.emit('warn',start)
     }
 
-    aim() { return {x:this.player.x,y:this.player.y} }
+    aim() { return this.brain.predict(this.time,this.player,this.w,this.h,this.files) }
 
     mute() {
       if (this.result || this.energy < 100 || this.shield>0) return false
@@ -130,7 +178,7 @@ const Panic = (() => {
       p.vy=(y-p.y)/dt
       p.x=x
       p.y=y
-      this.brain?.observe(this.time,p)
+      this.brain.observe(this.time,p,this.w,this.h,this.files)
       for (let i=this.files.length-1;i>=0;i--) {
         if (distance(this.files[i],p)>32) continue
         this.collect(this.files.splice(i,1)[0])
@@ -152,6 +200,6 @@ const Panic = (() => {
       }
     }
   }
-  return {Game,goal,duration,limit}
+  return {Game,Predictor,goal,duration,limit}
 })()
 if (typeof module!=='undefined') module.exports=Panic
