@@ -109,3 +109,5 @@ kbd{font:700 13px var(--mono);padding:4px;border:1px solid currentColor;border-r
   .brain{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#hearts .lost{display:flex;font-size:inherit}
+#soundPause{margin-top:16px;min-height:36px;font-size:14px}
