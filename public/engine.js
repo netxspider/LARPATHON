@@ -22,7 +22,7 @@ const Panic = (() => {
     }
     features(p,w,h,files) {
       const f=files.reduce((a,b)=>distance(p,a)<distance(p,b)?a:b,files[0]) || p
-      return [p.x/w,p.y/h,p.vx/500,p.vy/500,(f.x-p.x)/w,(f.y-p.y)/h]
+      return [p.x/w,p.y/h,limit(p.vx/500,-1,1),limit(p.vy/500,-1,1),(f.x-p.x)/w,(f.y-p.y)/h]
     }
     observe(t,p,w,h,files) {
       while(this.pending.length && this.pending[0].due<=t) {
@@ -64,6 +64,7 @@ const Panic = (() => {
       this.random = random
       this.brain = new Predictor()
       this.player = {x:w/2, y:h/2, vx:0, vy:0}
+      this.motion = {x:w/2, y:h/2}
       this.time = this.score = this.pages = this.chain = this.bestChain = 0
       this.shield = this.safe = this.clears = this.grazes = this.silenced = 0
       this.energy = 40
@@ -165,6 +166,35 @@ const Panic = (() => {
       return false
     }
 
+    pickUp() {
+      for (let i=this.files.length-1;i>=0;i--) {
+        if (distance(this.files[i],this.player)>32) continue
+        this.collect(this.files.splice(i,1)[0])
+        if (this.result) return
+        if (goal-this.pages>this.files.length) this.spawnFile()
+      }
+    }
+
+    // Consume each pointer event immediately. Short spatial steps keep a flick
+    // from skipping a page or crossing an entire notification between frames.
+    point(x,y) {
+      if (this.result) return
+      const p=this.player, fromX=p.x, fromY=p.y
+      const dx=limit(x,0,this.w)-fromX, dy=limit(y,0,this.h)-fromY
+      const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/8))
+      for (let i=1;i<=steps;i++) {
+        p.x=fromX+dx*i/steps
+        p.y=fromY+dy*i/steps
+        for(let j=this.pings.length-1;j>=0;j--) {
+          const ping=this.pings[j]
+          if(ping.warn<=0 && this.collide(ping)) this.pings.splice(j,1)
+          if(this.result) return
+        }
+        this.pickUp()
+        if(this.result) return
+      }
+    }
+
     step(dt, input={}) {
       if (this.result) return
       this.time = Math.min(duration,this.time+dt)
@@ -173,23 +203,25 @@ const Panic = (() => {
       this.safe = Math.max(0,this.safe-dt)
       this.shield = Math.max(0,this.shield-dt)
       const p = this.player
-      const dx = input.target ? input.target.x-p.x : input.x||0
-      const dy = input.target ? input.target.y-p.y : input.y||0
-      const len = Math.hypot(dx,dy)
-      const move = input.target ? Math.min(len,dt*355) : dt*355
-      const x = limit(p.x+dx/(len||1)*move,15,this.w-15)
-      const y = limit(p.y+dy/(len||1)*move,15,this.h-15)
-      p.vx=(x-p.x)/dt
-      p.vy=(y-p.y)/dt
-      p.x=x
-      p.y=y
-      this.brain.observe(this.time,p,this.w,this.h,this.files)
-      for (let i=this.files.length-1;i>=0;i--) {
-        if (distance(this.files[i],p)>32) continue
-        this.collect(this.files.splice(i,1)[0])
-        if (this.result) return
-        if (goal-this.pages>this.files.length) this.spawnFile()
+      if (input.target) this.point(input.target.x,input.target.y)
+      if (this.result) return
+      const dx=input.x||0,dy=input.y||0
+      if (dx||dy) {
+        const move=dt*355/Math.hypot(dx,dy)
+        p.x=limit(p.x+dx*move,15,this.w-15)
+        p.y=limit(p.y+dy*move,15,this.h-15)
       }
+      // Measure motion over a short window for the AI only. The player's
+      // position never goes through a filter or a speed cap on pointer input.
+      const m=this.motion
+      const blend=1-Math.exp(-dt/.075)
+      p.vx+=((p.x-m.x)/dt-p.vx)*blend
+      p.vy+=((p.y-m.y)/dt-p.vy)*blend
+      m.x=p.x
+      m.y=p.y
+      this.brain.observe(this.time,p,this.w,this.h,this.files)
+      this.pickUp()
+      if (this.result) return
       if (this.shield<=0 && this.time>=this.nextPing) {
         this.launch()
         this.nextPing = this.time + Math.max(.44,1.23-this.time*.014-this.pages*.023)

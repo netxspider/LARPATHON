@@ -116,3 +116,22 @@ test('quiet time earns points without recharging itself',()=>{
   g.collect(g.player)
   assert.equal(g.energy,15)
 })
+test('pointer input reaches the requested position before the next simulation tick',()=>{
+  const g=new Game(960,540)
+  g.point(947,530)
+  assert.deepEqual([g.player.x,g.player.y,g.time],[947,530,0])
+  g.step(1/120)
+  assert.deepEqual([g.player.x,g.player.y],[947,530])
+  g.point(-1,600)
+  assert.deepEqual([g.player.x,g.player.y],[0,540])
+})
+test('one flick can collect a page and collide, but cannot hit a warning',()=>{
+  const g=new Game(960,540)
+  g.files=[{x:620,y:270}]
+  g.pings=[{x:720,y:270,warn:.2,closest:Infinity},{x:850,y:270,warn:0,closest:Infinity}]
+  g.point(959,270)
+  assert.ok(g.pages>=1)
+  assert.equal(g.lives,2)
+  assert.equal(g.pings[0].x,720)
+  assert.equal(g.player.x,959)
+})

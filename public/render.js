@@ -147,7 +147,7 @@ class Stage {
       c.arc(p.x,p.y,26,0,Math.PI*2)
       c.stroke()
     }
-    sprite(c,'cursor',p.x-12,p.y-17,2.6)
+    if(!this.mouse) sprite(c,'cursor',p.x-12,p.y-17,2.6)
     if(t<2.5 && !g.pages) this.text('YOU',p.x,Math.max(18,p.y-25),13,mint)
     this.fx=this.fx.filter(e=>t-e.t<.75)
     for(const e of this.fx){

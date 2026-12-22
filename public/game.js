@@ -1,7 +1,7 @@
 const $=selector=>document.querySelector(selector)
 const panel=$('#panel'), canvas=$('canvas'), stage=new Stage(canvas)
 const keys=new Set()
-let game, target, sound, audio, mode='menu', frame, last, clock=0, best
+let game, sound, audio, mode='menu', frame, last, clock=0, best
 const coarse=matchMedia('(pointer:coarse)').matches
 try { best=Number(localStorage.getItem('panic.best'))||0; sound=localStorage.getItem('panic.sound')!=='off' }
 catch { best=0; sound=true }
@@ -58,7 +58,7 @@ if(document.fullscreenEnabled){
 
 function resetInput(){
   keys.clear()
-  target=null
+  useMouse(false)
 }
 function modal(kind,label,title,html,cta,action){
   mode=kind
@@ -187,7 +187,6 @@ function loop(now){
   const down=(a,b)=>Number(keys.has(a)||keys.has(b))
   const input={x:down('ArrowRight','KeyD')-down('ArrowLeft','KeyA'),
     y:down('ArrowDown','KeyS')-down('ArrowUp','KeyW')}
-  if(!input.x&&!input.y)input.target=target
   while(clock>=1/120 && !game.result){
     game.step(1/120,input)
     clock-=1/120
@@ -201,15 +200,28 @@ function loop(now){
 function mute(){
   if(mode==='play' && game.mute())update()
 }
-function move(e){
-  if(mode!=='play')return
-  const rect=canvas.getBoundingClientRect()
-  target={x:(e.clientX-rect.left)*game.w/rect.width,
-    y:(e.clientY-rect.top)*game.h/rect.height}
+function useMouse(on){
+  if(stage.mouse===on)return
+  stage.mouse=on
+  canvas.classList.toggle('mouse',on)
 }
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);move(e)}
+function move(e){
+  if(mode!=='play'||e.isPrimary===false)return
+  const rect=canvas.getBoundingClientRect()
+  if(!rect.width||!rect.height)return
+  useMouse(e.pointerType==='mouse')
+  const samples=e.getCoalescedEvents?.()
+  for(const sample of samples?.length?samples:[e]){
+    game.point((sample.clientX-rect.left)*game.w/rect.width,
+      (sample.clientY-rect.top)*game.h/rect.height)
+  }
+}
+canvas.onpointerdown=e=>{
+  if(e.pointerType!=='mouse' && e.isPrimary)canvas.setPointerCapture(e.pointerId)
+  move(e)
+}
 canvas.onpointermove=move
-canvas.onpointercancel=()=>{target=null}
+canvas.onpointerleave=canvas.onpointercancel=()=>useMouse(false)
 $('#home').onclick=home
 $('#close').onclick=()=>mode==='pause'?resume():home()
 panel.oncancel=e=>{e.preventDefault();$('#close').click()}
@@ -229,7 +241,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyM')toggleSound()
   if(e.code==='Space')mute()
   keys.add(e.code)
-  if(e.code.startsWith('Arrow')||/^Key[WASD]$/.test(e.code))target=null
+  if(e.code.startsWith('Arrow')||/^Key[WASD]$/.test(e.code))useMouse(false)
 })
 window.addEventListener('keyup',e=>keys.delete(e.code))
 window.addEventListener('blur',pause)
